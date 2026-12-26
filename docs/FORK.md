@@ -17,7 +17,7 @@
 
 ## 构建与发布
 
-- 在本 Fork 发起 PR。CI 运行桥接测试、资源校验、单元测试、Lint 和调试构建，可手动重跑。功能分支不再重复跑 push CI。
+- 在本 Fork 发起 PR。CI 运行桥接测试、资源校验、单元测试、Lint 和调试构建，可手动重跑。功能分支不再重复跑 push CI。文档站在相关 PR 或手动触发时构建验证，不自动部署 Pages 或 Maven。
 - 主分支代码变更触发 Signed LogSleuth。仅文档修改无需打包。手动构建请选择 main。唯一密钥为仓库 Secret `SIGNING_KEY`，请独立保存。证书 SHA-256 为 `cf25fde653b1f183bbb96eeed8896abfdfdb02157c586c3726a144ecbade1c20`。不一致时停止发布。
 - 仅发布经过确认的构建。核对运行对应的完整提交、压缩包摘要和 apksigner verify --verbose --print-certs 输出。为该提交创建独立 stable 标签，附原始 APK 和 SHA256SUMS。下载复核后再更新基线。上游 v 标签发布任务在本 Fork 禁用。
 - 同步上游时先在独立分支比较差异，逐项核对 MCP 地址、悬浮窗生命周期、列表同步与签名。保留上游署名与许可证。未经确认不向上游发布内容。
