@@ -133,7 +133,7 @@ Mental model:
 
 ### Matchout baseline and publishing
 
-- For scheduled upstream checks, prepare one compatibility PR per stable release against this fork only. Stop after CI for explicit user approval. This overrides automatic merging in the delivery loop below for scheduled updates. See docs/FORK.md.
+- Scheduled upstream checks target this fork only. Skip documentation-only releases silently. For low-risk updates, review the full diff, prepare one compatibility PR per release, run CI, merge the reviewed head when green and verify the signed main artifact. Ask the user before integrating high-risk, mixed-risk or uncertain changes. This does not authorize publishing a Release. See docs/FORK.md.
 
 - Keep stable e12e117 and rollback/99cca9d immutable. See [fork maintenance](docs/FORK.md).
 - Preserve user-controlled URL rotation, loopback binding, no-backup storage, overlay opt-in and independent recording. Do not expose URLs in diagnostics.
