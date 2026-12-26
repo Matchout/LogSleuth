@@ -18,6 +18,7 @@ concurrency:
 
 jobs:
   release:
+    if: github.repository == 'shiaho777/LogSleuth'
     runs-on: ubuntu-latest
     timeout-minutes: 45
     environment: release

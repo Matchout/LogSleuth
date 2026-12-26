@@ -2,12 +2,21 @@ name: Signed LogSleuth
 on:
   workflow_dispatch:
   push:
-    branches: [feat/local-mcp, main]
+    branches: [main]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/workflows/ci.yml'
+      - '.github/workflows/release.yml'
+concurrency:
+  group: signed-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 permissions:
   contents: read
 jobs:
   apk:
-    if: github.repository == 'Matchout/LogSleuth' && (github.ref == 'refs/heads/feat/local-mcp' || github.ref == 'refs/heads/main')
+    if: github.repository == 'Matchout/LogSleuth' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -39,9 +48,11 @@ jobs:
           "$RUNNER_TEMP/signing-env/bin/python" -I scripts/personal_sign.py "$tmp"
           unset SIGNING_KEY
           signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          echo 'cf25fde653b1f183bbb96eeed8896abfdfdb02157c586c3726a144ecbade1c20  '"$tmp/cert.der" | sha256sum -c
           "$signer" sign --key "$tmp/key.pk8" --cert "$tmp/cert.der" --out LogSleuth-fixed.apk app/build/outputs/apk/release/app-release-unsigned.apk
           "$signer" verify --verbose --print-certs LogSleuth-fixed.apk | tee "$tmp/report"
           grep -Fiw "$(sha256sum "$tmp/cert.der" | cut -d' ' -f1)" "$tmp/report"
+          sha256sum LogSleuth-fixed.apk
       - uses: actions/upload-artifact@v4
         with:
           name: LogSleuth-fixed

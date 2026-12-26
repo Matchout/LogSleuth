@@ -6,7 +6,9 @@
 2. Tap **Copy connection URL**. In your MCP client on the same phone, add a **Streamable HTTP** server and paste the complete URL into its address field.
 3. Ask the Agent to check LogSleuth’s status. To explore without granting device log access, ask it to open the bundled example with `open_example` and find an error in that session.
 
-The URL grants access to logs, settings and actions such as deleting saved sessions. Give it only to trusted clients. **Stop MCP** closes the port and saves any recording started through MCP. Each start issues a new URL. Update your client’s address after restarting the service.
+The URL grants access to logs, settings and actions such as deleting saved sessions. Give it only to trusted clients. **Stop MCP** closes the port and saves any recording started through MCP. Dynamic URLs rotate on start. Enable Fixed connection URL to reuse a URL across restarts. Switching modes or resetting invalidates the old URL. Update the client after either change.
+
+Enable Floating MCP control and grant overlay access. Drag to dock or tap to manage. The pill follows MCP, independently of recording. Inspect the last request and log source if connections slow down. An overlay cannot guarantee process survival.
 
 ## Work with logs
 

@@ -1,0 +1,23 @@
+# Matchout 维护说明
+
+## 版本和安装
+
+| 用途 | 提交 | 产物 |
+| --- | --- | --- |
+| 稳定基线 | [e12e117](https://github.com/Matchout/LogSleuth/commit/e12e11715a7df47829608ac952c7df81fb99d03d) | [固定签名 APK](https://github.com/Matchout/LogSleuth/releases/download/stable-0.6.0-e12e117/LogSleuth-0.6.0-e12e117.apk) · [校验文件](https://github.com/Matchout/LogSleuth/releases/download/stable-0.6.0-e12e117/SHA256SUMS) |
+| 上一版 | [rollback/99cca9d](https://github.com/Matchout/LogSleuth/tree/rollback/99cca9d) | [原构建](https://github.com/Matchout/LogSleuth/actions/runs/51942088256) |
+
+两版均为 0.6.0（versionCode 18）。稳定版使用原始 [Actions 产物](https://github.com/Matchout/LogSleuth/actions/runs/51963017530)。APK SHA-256 为 `4793c8b3c53dfc88a7491aefe44195e5eda9d18d658989043034d5f3dbda8056`。
+
+回退前先导出重要会话，关闭 MCP。旧版保留固定地址，缺少独立悬浮窗和转场优化。旧构建产物受 Actions 保留期限制。过期后可从回退分支恢复至维护分支，通过 PR 校验后在 main 用相同密钥构建。不要移动基线标签、重写回退分支或提交密钥。
+
+## 验收边界
+
+用户已确认固定地址与独立悬浮按钮可用。没有长时间息屏、后台存活率或帧耗时数据。测试时关闭录制悬浮控件以避免干扰，分别测试动态地址、固定地址、手动重置、悬浮权限拒绝及停止服务。检查高流量切页、手动暂停、搜索命中和正在录制的会话。测试日志中勿附完整 MCP 地址。
+
+## 构建与发布
+
+- 在本 Fork 发起 PR。CI 运行桥接测试、资源校验、单元测试、Lint 和调试构建，可手动重跑。功能分支不再重复跑 push CI。
+- 主分支代码变更触发 Signed LogSleuth。仅文档修改无需打包。手动构建请选择 main。唯一密钥为仓库 Secret `SIGNING_KEY`，请独立保存。证书 SHA-256 为 `cf25fde653b1f183bbb96eeed8896abfdfdb02157c586c3726a144ecbade1c20`。不一致时停止发布。
+- 仅发布经过确认的构建。核对运行对应的完整提交、压缩包摘要和 apksigner verify --verbose --print-certs 输出。为该提交创建独立 stable 标签，附原始 APK 和 SHA256SUMS。下载复核后再更新基线。上游 v 标签发布任务在本 Fork 禁用。
+- 同步上游时先在独立分支比较差异，逐项核对 MCP 地址、悬浮窗生命周期、列表同步与签名。保留上游署名与许可证。未经确认不向上游发布内容。

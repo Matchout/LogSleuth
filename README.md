@@ -3,12 +3,16 @@
   <p><strong>A modern, powerful and intuitive Android log viewer.</strong></p>
   <p>Record Android app logs right on your phone. Pick an app, watch Logcat live, then replay or share the session.</p>
   <p>
-    <a href="https://github.com/shiaho777/LogSleuth/releases/latest"><strong>Download APK</strong></a> ·
+    <a href="https://github.com/Matchout/LogSleuth/releases/download/stable-0.6.0-e12e117/LogSleuth-0.6.0-e12e117.apk"><strong>Download APK</strong></a> ·
     <a href="#quick-start">Quick start</a> ·
     <a href="https://shiaho777.github.io/LogSleuth/guide/">User guide</a> ·
     <a href="#embedding-the-sdk">SDK</a>&nbsp;·&nbsp;<a href="#local-mcp">MCP</a>&nbsp;·&nbsp;<a href="README.zh-CN.md">简体中文</a>
   </p>
 </div>
+
+**Matchout fork · stable `e12e117`** · [Signed APK](https://github.com/Matchout/LogSleuth/releases/download/stable-0.6.0-e12e117/LogSleuth-0.6.0-e12e117.apk) · [Baseline and rollback](docs/FORK.md)
+
+Fixed URLs and the floating MCP button were tested on device. This build shares the [upstream](https://github.com/shiaho777/LogSleuth) package name but uses a separate certificate. Export logs before switching.
 
 <p align="center">
   <a href="docs/screenshots/viewer-340642d/en-recording.jpg"><img src="docs/screenshots/viewer-340642d/preview/en-recording.jpg" width="23%" alt="Record logs matching the Trail tag filter"></a>
@@ -49,7 +53,7 @@ In **Settings → Local MCP**, tap **Start local port**. Copy the connection URL
 
 > Find the first occurrence of `timeout` in my latest recording. Show the line number, timestamp and five lines on either side.
 
-The URL lets a client read logs, change settings and delete sessions. Share it only with trusted clients and copy a fresh URL after a restart. [Direct connection and Termux setup](docs/guide/local-mcp.md) · [0.5.0 migration notes](docs/releases/v0.5.0.md)
+The URL lets a client read logs, change settings and delete sessions. Share it only with trusted clients. Dynamic URLs rotate on start. Enable Fixed connection URL to reuse a URL across restarts. Switching modes or resetting invalidates the old URL. Update the client after either change. [Direct connection and Termux setup](docs/guide/local-mcp.md) · [0.5.0 migration notes](docs/releases/v0.5.0.md)
 
 ### Embedding the SDK
 
@@ -59,7 +63,7 @@ The URL lets a client read logs, change settings and delete sessions. Share it o
 
 ## Quick start
 
-Install `LogSleuth-*.APK` from [GitHub Releases](https://github.com/shiaho777/LogSleuth/releases/latest) on Android 8.0 or newer. [What’s new in 0.6.0](docs/releases/v0.6.0.md)
+Install `LogSleuth-*.apk` from [GitHub Releases](https://github.com/Matchout/LogSleuth/releases/latest) on Android 8.0 or newer. [What’s new in 0.6.0](docs/releases/v0.6.0.md)
 
 1. **Connect a log source.** Choose **Capture device logs** on the welcome screen. On an unrooted phone, start [Shizuku](docs/guide/log-access.md#shizuku) and grant LogSleuth access.
 2. **Choose an app and record.** In **Logs**, tap **All apps** and select your app. Once you see its logs, tap **Record**. The recording includes matching lines already in the buffer.
@@ -93,7 +97,7 @@ The viewer stores captures locally and uses network access for updates, remote A
 Use **JDK 21** to match CI and install **Android SDK platform 36**.
 
 ```bash
-git clone https://github.com/shiaho777/LogSleuth.git
+git clone https://github.com/Matchout/LogSleuth.git
 cd LogSleuth
 python3 scripts/check_string_parity.py
 ./gradlew assembleDebug test lint
@@ -101,5 +105,5 @@ python3 scripts/check_string_parity.py
 
 The viewer APK is written to `app/build/outputs/apk/debug/app-debug.apk`. The SDK sample APK is under `sample/build/outputs/apk/debug/`. See the [contribution guide](CONTRIBUTING.md) for changes to the viewer, SDK, tests or translations, and the [developer guide](docs/developer/index.md) for architecture.
 
-[![Build and test status](https://github.com/shiaho777/LogSleuth/actions/workflows/ci.yml/badge.svg)](https://github.com/shiaho777/LogSleuth/actions/workflows/ci.yml)
+[![Build and test status](https://github.com/Matchout/LogSleuth/actions/workflows/ci.yml/badge.svg)](https://github.com/Matchout/LogSleuth/actions/workflows/ci.yml)
 [![Apache 2.0 license](https://img.shields.io/badge/license-Apache--2.0-006a60)](LICENSE)
