@@ -629,6 +629,10 @@
     <string name="mcp_reset">Reset connection URL</string>
     <string name="mcp_changed">URL changed. Copy the new URL while MCP is running.</string>
     <string name="mcp_address_error">Could not access the URL. Check device storage and retry.</string>
+    <string name="mcp_pill">● MCP</string>
+    <string name="mcp_overlay">Floating MCP control</string>
+    <string name="mcp_overlay_help">While MCP is running, drag the pill to either edge or tap it to open this page. No recording required.</string>
+    <string name="mcp_overlay_error">Overlay unavailable. Check display permissions and toggle this option again.</string>
     <string name="mcp_start">Start local port</string>
     <string name="mcp_stop">Stop MCP</string>
     <string name="mcp_off">MCP is off</string>

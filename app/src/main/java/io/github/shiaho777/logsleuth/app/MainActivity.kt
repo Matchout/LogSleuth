@@ -95,7 +95,7 @@ class MainActivity : ComponentActivity() {
 
             LaunchedEffect(pendingRoute) {
                 pendingRoute?.let {
-                    navController.navigate(it)
+                    if (it != Routes.MCP || navController.currentDestination?.route != it) navController.navigate(it)
                     pendingRoute = null
                 }
             }
@@ -182,6 +182,10 @@ class MainActivity : ComponentActivity() {
 
     private fun handleIntent(intent: Intent?, fromNewIntent: Boolean = false) {
         intent ?: return
+        if (intent.action == OPEN_MCP) {
+            pendingRoute = Routes.MCP
+            return
+        }
         // Notification taps deep-link into a specific session or crash.
         val sessionId = intent.getLongExtra(EXTRA_OPEN_SESSION, -1L)
         if (sessionId > 0) pendingRoute = Routes.sessionDetail(sessionId)
@@ -208,6 +212,7 @@ class MainActivity : ComponentActivity() {
     }
 
     companion object {
+        const val OPEN_MCP = "io.github.shiaho777.logsleuth.OPEN_MCP"
         const val EXTRA_OPEN_CRASHES = "extra_open_crashes"
         const val EXTRA_OPEN_CRASH = "extra_open_crash"
         const val EXTRA_OPEN_SESSION = "extra_open_session"

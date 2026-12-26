@@ -1,5 +1,9 @@
 package io.github.shiaho777.logsleuth.app.mcp
 
+import android.net.Uri
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Row
 import androidx.compose.material3.Switch
 import androidx.compose.runtime.mutableStateOf
@@ -59,6 +63,7 @@ internal class McpViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val status: McpStatus,
     private val address: McpAddress,
+    val overlay: McpOverlayPreference,
 ) : ViewModel() {
     val state = status.state
     val fixed = address.fixed
@@ -114,6 +119,11 @@ internal fun McpScreen(onBack: () -> Unit, viewModel: McpViewModel = hiltViewMod
     val endpoint = state.endpoint
     val context = LocalContext.current
     val title = stringResource(R.string.mcp_title)
+    val enabled by viewModel.overlay.enabled.collectAsStateWithLifecycle()
+    val visible by viewModel.overlay.visible.collectAsStateWithLifecycle()
+    val permission = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        viewModel.overlay.enable(Settings.canDrawOverlays(context))
+    }
     SettingsScaffold(title = title, onBack = onBack) {
         SettingsGroup(R.string.settings_mcp_service) {
             SettingsPanel {
@@ -139,6 +149,29 @@ internal fun McpScreen(onBack: () -> Unit, viewModel: McpViewModel = hiltViewMod
                             endpoint != null -> SettingsStatusTone.ACTIVE
                             else -> SettingsStatusTone.NEUTRAL
                         },
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.mcp_overlay), modifier = Modifier.weight(1f))
+                        Switch(
+                            checked = enabled,
+                            onCheckedChange = { checked ->
+                                if (!checked || Settings.canDrawOverlays(context)) {
+                                    viewModel.overlay.enable(checked)
+                                } else {
+                                    val intent = Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${context.packageName}"))
+                                    try {
+                                        permission.launch(intent)
+                                    } catch (_: android.content.ActivityNotFoundException) {
+                                        android.widget.Toast.makeText(context, R.string.mcp_overlay_error, android.widget.Toast.LENGTH_LONG).show()
+                                    }
+                                }
+                            },
+                        )
+                    }
+                    Text(
+                        stringResource(if (enabled && endpoint != null && !visible) R.string.mcp_overlay_error else R.string.mcp_overlay_help),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     if (state.starting || state.activeCalls > 0) {
                         MochiTaskProgressCard(
