@@ -156,7 +156,16 @@ class StreamViewModel @Inject constructor(
     @Volatile
     private var enabledStack = FilterStack.PASS
 
+    private val screenResumed = MutableStateFlow(false)
+
+    fun setScreenResumed(value: Boolean) {
+        screenResumed.value = value
+    }
+
     init {
+        viewModelScope.launch(Dispatchers.Default, start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+            screenResumed.collect { pipeline.setPublishing(it) }
+        }
         viewModelScope.launch(Dispatchers.Main.immediate) {
             for (edit in edits) applyEdit(edit)
         }

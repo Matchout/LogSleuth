@@ -26,7 +26,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -88,8 +90,13 @@ fun StreamScreen(
     onNavigate: (String) -> Unit,
     viewModel: StreamViewModel = hiltViewModel(),
 ) {
-    val ui by viewModel.ui.collectAsState()
-    val recordingActive by viewModel.recordingActive.collectAsState()
+    // The navigation entry leaves RESUMED before exit and resumes after enter.
+    LifecycleResumeEffect(viewModel) {
+        viewModel.setScreenResumed(true)
+        onPauseOrDispose { viewModel.setScreenResumed(false) }
+    }
+    val ui by viewModel.ui.collectAsStateWithLifecycle(minActiveState = Lifecycle.State.RESUMED)
+    val recordingActive by viewModel.recordingActive.collectAsStateWithLifecycle(minActiveState = Lifecycle.State.RESUMED)
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
     val toast = rememberMochiToastState()

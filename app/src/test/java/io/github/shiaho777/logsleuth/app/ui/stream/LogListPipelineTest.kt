@@ -329,4 +329,36 @@ class LogListPipelineTest {
         assertFalse(harness.filteredOut)
         assertEquals(emptyList<Long>(), harness.stamps())
     }
+
+    @Test
+    fun `hidden stream catches up once after eviction and resumes deltas`() = runTest {
+        val h = Harness(cap = 3)
+        h.pipeline.snapshot(listOf(line(1))) { rules() }
+        h.pipeline.setPublishing(false)
+        val before = h.edits
+        for (i in 2L..20L) h.pipeline.append(listOf(line(i))) { rules() }
+        assertEquals(before, h.edits)
+        assertEquals(listOf(1L), h.stamps())
+        assertEquals(listOf(18L, 19L, 20L), h.pipeline.entriesForSave(null).map { it.seq })
+        h.pipeline.setPublishing(true)
+        h.pipeline.setPublishing(true)
+        assertEquals(before + 1, h.edits)
+        assertEquals(listOf(18L, 19L, 20L), h.stamps())
+        h.pipeline.append(listOf(line(21))) { rules() }
+        assertEquals(listOf(19L, 20L, 21L), h.stamps())
+    }
+
+    @Test
+    fun `navigation preserves manual pause and applies hidden filter changes`() = runTest {
+        val h = Harness()
+        h.pipeline.snapshot(listOf(line(1), line(2))) { rules() }
+        h.pipeline.pause()
+        h.pipeline.setPublishing(false)
+        h.pipeline.append(listOf(line(3))) { rules() }
+        h.pipeline.refilter { rules(LogFilter(query = "message 2")) }
+        h.pipeline.setPublishing(true)
+        assertTrue(h.pipeline.paused)
+        assertEquals(listOf(2L), h.stamps())
+        assertEquals(listOf(1L, 2L, 3L), h.pipeline.entriesForSave(null).map { it.seq })
+    }
 }

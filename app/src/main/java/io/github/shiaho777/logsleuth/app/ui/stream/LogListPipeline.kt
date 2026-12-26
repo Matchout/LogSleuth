@@ -66,6 +66,15 @@ internal class LogListPipeline(
     private val onRegexInvalid: (Boolean) -> Unit,
 ) {
     private val mutex = Mutex()
+    private var publishing = true
+    private var dirty = false
+
+    // UI visibility is independent of the user's pause and its pending queue.
+    // Serialize the catch-up snapshot with appends so it cannot overtake a delta.
+    suspend fun setPublishing(enabled: Boolean) = mutex.withLock {
+        publishing = enabled
+        if (enabled && dirty) publishReplaceLocked()
+    }
 
     private val all = ArrayList<UiLogEntry>()
     private var visible = ArrayList<UiLogEntry>()
@@ -194,6 +203,10 @@ internal class LogListPipeline(
         val changed = dropOld > 0 || appended.isNotEmpty()
         if (!changed && filtered == lastFilteredOut) return@withLock false
         lastFilteredOut = filtered
+        if (!publishing) {
+            dirty = true
+            return@withLock false
+        }
         emit(ListEdit.Append(dropOld, ArrayList(appended), filtered))
         true
     }
@@ -277,6 +290,8 @@ internal class LogListPipeline(
 
     private fun publishReplaceLocked() {
         lastFilteredOut = all.isNotEmpty() && visible.isEmpty()
+        dirty = !publishing
+        if (!publishing) return
         emit(ListEdit.Replace(ArrayList(visible), lastFilteredOut))
     }
 }
