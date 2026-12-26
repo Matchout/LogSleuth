@@ -633,6 +633,8 @@
     <string name="mcp_overlay">MCP 悬浮保活</string>
     <string name="mcp_overlay_help">仅在 MCP 运行时显示。拖动可贴边，轻触返回本页，无需录制。</string>
     <string name="mcp_overlay_error">悬浮窗未显示，请检查悬浮窗权限后重新开启此选项。</string>
+    <string name="mcp_diagnostics">日志来源 · %1$s · %2$s\n最近收到 MCP 请求 · %3$s</string>
+    <string name="mcp_no_request">当前地址尚未收到请求</string>
     <string name="mcp_start">启动本地端口</string>
     <string name="mcp_stop">停止 MCP</string>
     <string name="mcp_off">MCP 已关闭</string>

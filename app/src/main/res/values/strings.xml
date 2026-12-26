@@ -633,6 +633,8 @@
     <string name="mcp_overlay">Floating MCP control</string>
     <string name="mcp_overlay_help">While MCP is running, drag the pill to either edge or tap it to open this page. No recording required.</string>
     <string name="mcp_overlay_error">Overlay unavailable. Check display permissions and toggle this option again.</string>
+    <string name="mcp_diagnostics">Log source · %1$s · %2$s\nLast MCP request · %3$s</string>
+    <string name="mcp_no_request">None at this URL yet</string>
     <string name="mcp_start">Start local port</string>
     <string name="mcp_stop">Stop MCP</string>
     <string name="mcp_off">MCP is off</string>
