@@ -133,6 +133,8 @@ Mental model:
 
 ### Matchout baseline and publishing
 
+- For scheduled upstream checks, prepare one compatibility PR per stable release against this fork only. Stop after CI for explicit user approval. This overrides automatic merging in the delivery loop below for scheduled updates. See docs/FORK.md.
+
 - Keep stable e12e117 and rollback/99cca9d immutable. See [fork maintenance](docs/FORK.md).
 - Preserve user-controlled URL rotation, loopback binding, no-backup storage, overlay opt-in and independent recording. Do not expose URLs in diagnostics.
 - Keep stream visibility separate from manual pause. Test hidden eviction, filtering, search and ordered resume. Distinguish device evidence from CI checks.

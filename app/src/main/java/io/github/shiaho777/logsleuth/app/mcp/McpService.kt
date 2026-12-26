@@ -7,7 +7,11 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.os.IBinder
+import io.github.shiaho777.logsleuth.app.data.prefs.SettingsRepository
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.catch
 import androidx.core.app.NotificationCompat
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.shiaho777.logsleuth.app.MainActivity
@@ -44,6 +48,7 @@ internal class McpService : Service() {
     @Inject lateinit var engine: LogcatEngine
     @Inject lateinit var recording: RecordingManager
 
+    @Inject lateinit var settingsRepository: SettingsRepository
     @Inject lateinit var overlayPreference: McpOverlayPreference
     private val overlay by lazy { McpOverlay(this, overlayPreference) }
 
@@ -94,8 +99,17 @@ internal class McpService : Service() {
             listener.publish()
             coroutineScope {
                 launch(Dispatchers.Main.immediate) {
-                    overlayPreference.enabled.collect { enabled ->
-                        if (enabled) overlay.show() else overlay.hide()
+                    overlayPreference.enabled.collectLatest { enabled ->
+                        if (!enabled) {
+                            overlay.hide()
+                            return@collectLatest
+                        }
+                        overlay.show()
+                        settingsRepository.settings
+                            .map { it.theme to it.dynamicColor }
+                            .distinctUntilChanged()
+                            .catch { if (it !is java.io.IOException) throw it }
+                            .collect { (theme, dynamic) -> overlay.setTheme(theme, dynamic) }
                     }
                 }
                 launch {
@@ -150,6 +164,11 @@ internal class McpService : Service() {
             .setOnlyAlertOnce(true)
             .addAction(0, getString(R.string.mcp_stop), stop)
             .build()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        overlay.refreshColors()
     }
 
     override fun onDestroy() {
