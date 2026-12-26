@@ -411,4 +411,21 @@ class LogListPipelineTest {
         h.pipeline.append(listOf(row(64))) { even }
         assertEquals(1, h.pausedIncoming)
     }
+
+    @Test
+    fun `second pause resets banner but eviction counts retained matches`() = runTest {
+        val h = Harness(cap = 3)
+        val f = rules(LogFilter(query = "keep"))
+        h.pipeline.pause()
+        h.pipeline.append(listOf(line(1), line(2, message = "keep"))) { f }
+        h.pipeline.markRunning()
+        h.pipeline.pause()
+        h.pipeline.append(listOf(line(3, message = "keep"))) { f }
+        assertEquals(1, h.pausedIncoming)
+        h.pipeline.append(listOf(line(4))) { f }
+        assertEquals(2, h.pausedIncoming)
+        h.pipeline.markRunning()
+        h.pipeline.flushPending { f }
+        assertEquals(listOf(2L, 3L), h.stamps())
+    }
 }
