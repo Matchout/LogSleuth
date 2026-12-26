@@ -29,6 +29,7 @@ internal data class McpState(
     val endpoint: String? = null,
     val failed: Boolean = false,
     val activeCalls: Int = 0,
+    val lastRequestSeconds: Long = 0L,
 )
 
 @Singleton
@@ -37,7 +38,12 @@ internal class McpStatus @Inject constructor() {
     val state = value.asStateFlow()
 
     fun set(state: McpState) { value.value = state }
-    fun replaceEndpoint(url: String) = value.update { if (it.endpoint == null) it else it.copy(endpoint = url) }
+    fun replaceEndpoint(url: String) = value.update { if (it.endpoint == null) it else it.copy(endpoint = url, lastRequestSeconds = 0L) }
+    fun received() {
+        val now = System.currentTimeMillis() / 1000
+        value.update { if (it.lastRequestSeconds == now) it else it.copy(lastRequestSeconds = now) }
+    }
+
     fun contact(delta: Int) = value.update { it.copy(activeCalls = (it.activeCalls + delta).coerceAtLeast(0)) }
 }
 
@@ -112,6 +118,7 @@ internal class McpListener @Inject constructor(
         if (request.opt("jsonrpc") != "2.0" || method !is String ||
             (id != null && id !is String && id !is Int && id !is Long)
         ) return rpcError(JSONObject.NULL, -32600, "Invalid JSON-RPC request.")
+        status.received()
         if (id == null) return null
         val params = request.optJSONObject("params") ?: JSONObject()
         val result = when (method) {

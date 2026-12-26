@@ -44,6 +44,9 @@ internal class McpService : Service() {
     @Inject lateinit var engine: LogcatEngine
     @Inject lateinit var recording: RecordingManager
 
+    @Inject lateinit var overlayPreference: McpOverlayPreference
+    private val overlay by lazy { McpOverlay(this, overlayPreference) }
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var run: Job? = null
 
@@ -55,8 +58,9 @@ internal class McpService : Service() {
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_STOP -> {
-                listener.close()
                 run?.cancel()
+                overlay.hide()
+                listener.close()
                 if (run == null) stopSelf()
             }
             ACTION_START -> if (run == null) {
@@ -89,6 +93,11 @@ internal class McpService : Service() {
             acquired = true
             listener.publish()
             coroutineScope {
+                launch(Dispatchers.Main.immediate) {
+                    overlayPreference.enabled.collect { enabled ->
+                        if (enabled) overlay.show() else overlay.hide()
+                    }
+                }
                 launch {
                     engine.crashes.collect { capture.onCrash(it.packageName, it.remoteEndpoint, it.firstLine) }
                 }
@@ -118,6 +127,7 @@ internal class McpService : Service() {
                         files.clear()
                     } finally {
                         withContext(Dispatchers.Main) {
+                            overlay.hide()
                             status.set(McpState(failed = failed))
                             stopForeground(STOP_FOREGROUND_REMOVE)
                             stopSelf()
@@ -145,6 +155,7 @@ internal class McpService : Service() {
     override fun onDestroy() {
         listener.close()
         scope.cancel()
+        overlay.hide()
         super.onDestroy()
     }
 
