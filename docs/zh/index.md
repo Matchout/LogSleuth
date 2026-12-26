@@ -45,7 +45,7 @@ features:
 
 ## 第一次录制
 
-从 [GitHub Releases](https://github.com/shiaho777/LogSleuth/releases/latest) 下载 `LogSleuth-*.APK`，安装到 Android 8.0 及以上设备。
+从 [GitHub Releases](https://github.com/shiaho777/LogSleuth/releases/latest) 下载 `LogSleuth-*.APK`，安装到 Android 8.0 及以上设备。 [0.6.0 更新内容](/releases/v0.6.0#更新内容)
 
 1. 在欢迎页点 **采集设备日志**，按提示[选择日志来源](/zh/guide/log-access)。
 2. 在 **日志** 页点 **全部应用**，选中目标应用。确认能看到日志后，点 **录制**。

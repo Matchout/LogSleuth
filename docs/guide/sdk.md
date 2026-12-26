@@ -13,7 +13,7 @@ maven { url = uri("https://shiaho777.github.io/LogSleuth/maven/") }
 Add the dependency inside `dependencies` in the app module’s `build.gradle.kts`.
 
 ```kotlin
-implementation("io.github.shiaho777.logsleuth:logsleuth-sdk:0.5.0")
+implementation("io.github.shiaho777.logsleuth:logsleuth-sdk:0.6.0")
 ```
 
 An offline Maven archive is available from [GitHub Releases](https://github.com/shiaho777/LogSleuth/releases/latest).

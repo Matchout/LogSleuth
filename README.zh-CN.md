@@ -59,7 +59,7 @@ Material 3 Expressive 界面支持浅色和深色模式。自选显示列，给�
 
 ## 快速上手
 
-从 [GitHub Releases](https://github.com/shiaho777/LogSleuth/releases/latest) 下载 `LogSleuth-*.APK`，安装到 Android 8.0 及以上设备。
+从 [GitHub Releases](https://github.com/shiaho777/LogSleuth/releases/latest) 下载 `LogSleuth-*.APK`，安装到 Android 8.0 及以上设备。 [0.6.0 更新内容](docs/releases/v0.6.0.md#更新内容)
 
 1. **连接日志来源。** 在欢迎页点 **采集设备日志**。未 Root 的设备推荐使用 [Shizuku](docs/zh/guide/log-access.md#shizuku)，启动后授权 LogSleuth。
 2. **选应用，开始录制。** 在 **日志** 页点 **全部应用**，选中目标应用。确认有日志后点 **录制**，符合筛选条件的缓冲日志也会一起保存。

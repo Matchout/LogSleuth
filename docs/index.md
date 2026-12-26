@@ -45,7 +45,7 @@ features:
 
 ## Record your first session
 
-Install `LogSleuth-*.APK` from [GitHub Releases](https://github.com/shiaho777/LogSleuth/releases/latest) on Android 8.0 or newer.
+Install `LogSleuth-*.APK` from [GitHub Releases](https://github.com/shiaho777/LogSleuth/releases/latest) on Android 8.0 or newer. [What’s new in 0.6.0](/releases/v0.6.0)
 
 1. Choose **Capture device logs** on the welcome screen and [connect a log source](/guide/log-access).
 2. In **Logs**, tap **All apps** and select your app. Check that its logs appear, then tap **Record**.

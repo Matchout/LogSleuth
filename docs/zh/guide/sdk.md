@@ -13,7 +13,7 @@ maven { url = uri("https://shiaho777.github.io/LogSleuth/maven/") }
 在应用模块 `build.gradle.kts` 的 `dependencies` 中添加依赖。
 
 ```kotlin
-implementation("io.github.shiaho777.logsleuth:logsleuth-sdk:0.5.0")
+implementation("io.github.shiaho777.logsleuth:logsleuth-sdk:0.6.0")
 ```
 
 如需离线接入，可从 [GitHub Releases](https://github.com/shiaho777/LogSleuth/releases/latest) 下载 Maven 归档。

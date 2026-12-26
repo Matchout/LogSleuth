@@ -1,0 +1,8 @@
+Added
+• Pick from eight recent apps in Report. Long-press an app in crash history to copy its package name.
+
+Improved
+• New Material 3 Expressive navigation on phones and tablets. Filters collapse to one line. Landscape search leaves more room for logs.
+
+Fixed
+• Session exports handle long names and invalid filename characters. Dates and times fit better on small screens.

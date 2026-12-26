@@ -59,7 +59,7 @@ The URL lets a client read logs, change settings and delete sessions. Share it o
 
 ## Quick start
 
-Install `LogSleuth-*.APK` from [GitHub Releases](https://github.com/shiaho777/LogSleuth/releases/latest) on Android 8.0 or newer.
+Install `LogSleuth-*.APK` from [GitHub Releases](https://github.com/shiaho777/LogSleuth/releases/latest) on Android 8.0 or newer. [What’s new in 0.6.0](docs/releases/v0.6.0.md)
 
 1. **Connect a log source.** Choose **Capture device logs** on the welcome screen. On an unrooted phone, start [Shizuku](docs/guide/log-access.md#shizuku) and grant LogSleuth access.
 2. **Choose an app and record.** In **Logs**, tap **All apps** and select your app. Once you see its logs, tap **Record**. The recording includes matching lines already in the buffer.
