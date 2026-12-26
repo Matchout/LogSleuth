@@ -1,14 +1,12 @@
 package io.github.shiaho777.logsleuth.app.ui.components
 
-import ui.feice.mochi.shape.MochiRoundedRectangle
-import ui.feice.mochi.basic.MochiSurface
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -19,11 +17,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -37,42 +31,46 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.graphics.drawable.toBitmap
 import io.github.shiaho777.logsleuth.app.R
-import io.github.shiaho777.logsleuth.app.ui.theme.SleuthMotion
-import io.github.shiaho777.logsleuth.app.ui.theme.instrumentSurface
 import io.github.shiaho777.logsleuth.app.core.apps.AppLogGroup
 import io.github.shiaho777.logsleuth.app.core.logcat.LogLevel
+import io.github.shiaho777.logsleuth.app.ui.theme.SleuthIcon
+import io.github.shiaho777.logsleuth.app.ui.theme.SleuthMotion
+import io.github.shiaho777.logsleuth.app.ui.theme.instrumentSurface
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import kotlin.math.roundToInt
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toPersistentList
+import ui.feice.mochi.anim.mochiReduceMotion
 import ui.feice.mochi.basic.MochiButtonGroup
 import ui.feice.mochi.basic.MochiEmptyState
 import ui.feice.mochi.basic.MochiSegmentedControl
-import ui.feice.mochi.basic.MochiSegmentedDefaults
 import ui.feice.mochi.basic.MochiSkeleton
+import ui.feice.mochi.basic.MochiSurface
 import ui.feice.mochi.basic.MochiTriStateCheckbox
+import ui.feice.mochi.basic.Text
 import ui.feice.mochi.chart.MochiChartDefaults
 import ui.feice.mochi.chart.MochiChartPoint
 import ui.feice.mochi.chart.MochiSectorChart
 import ui.feice.mochi.effect.content.MochiCounterText
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.list.MochiListIconTile
 import ui.feice.mochi.list.MochiListLeadingStyle
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListStatusChip
-import kotlinx.collections.immutable.toImmutableList
-import kotlinx.collections.immutable.toPersistentList
-import androidx.compose.ui.semantics.contentDescription
-import kotlin.math.roundToInt
+import ui.feice.mochi.shape.MochiRoundedRectangle
 
 /**
  * Shared "pick a scope" dialog used by both the clear and save-to-session
@@ -122,7 +120,6 @@ fun LogScopeDialog(
             groups?.map { it.uid }?.toSet() ?: emptySet()
         }
     }
-    val screenHeightDp = LocalConfiguration.current.screenHeightDp
 
     SpringDialog(
         onDismissRequest = onDismiss,
@@ -131,11 +128,11 @@ fun LogScopeDialog(
         BoxWithConstraints(
             Modifier.padding(horizontal = 16.dp).widthIn(max = 600.dp).fillMaxWidth().instrumentSurface(),
         ) {
-            val listHeight = (screenHeightDp * 0.52f).coerceIn(96f, 280f).dp
-            val stackMetrics = maxWidth < 440.dp && screenHeightDp >= 480
+            val listHeight = (maxHeight * 0.52f).coerceIn(96.dp, 280.dp)
+            val stackMetrics = maxWidth < 440.dp && maxHeight >= 480.dp
             Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Icon(icon, contentDescription = null, tint = confirmTint)
+                    SleuthIcon(icon, contentDescription = null, tint = confirmTint)
                     Spacer(Modifier.width(10.dp))
                     Text(title, style = MaterialTheme.typography.titleMedium)
                 }
@@ -166,7 +163,7 @@ fun LogScopeDialog(
                     items = remember(modeLabels) { modeLabels.toPersistentList() },
                     modifier = Modifier.fillMaxWidth(),
                     colors = sleuthSegmentedColors(),
-                    behavior = MochiSegmentedDefaults.behavior(height = 40.dp, pressScale = 1.05f),
+                    behavior = sleuthSegmentedBehavior,
                 )
 
                 if (!perApp) {
@@ -237,7 +234,7 @@ fun LogScopeDialog(
                                             Modifier.weight(1.1f),
                                         )
                                         focused?.let {
-                                            MetricsPane(it, Modifier.weight(0.9f).verticalScroll(rememberScrollState()))
+                                            MetricsPane(it, Modifier.weight(0.9f).sleuthScroll())
                                         }
                                     }
                                 }
@@ -300,7 +297,7 @@ private fun ScopeAppList(
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
-        LazyColumn(Modifier.fillMaxWidth().padding(4.dp)) {
+        LazyColumn(Modifier.fillMaxWidth().padding(4.dp), flingBehavior = MochiScrollDefaults.flingBehavior()) {
             item(key = "select-all") {
                 MochiListRow(
                     title = stringResource(R.string.select_all),
@@ -438,7 +435,7 @@ private fun MetricsPane(group: AppLogGroup, modifier: Modifier = Modifier) {
                     modifier = Modifier.fillMaxWidth().height(140.dp),
                     innerRadiusRatio = 0.66f,
                     valueFormatter = CountValueFormatter,
-                    behavior = MochiChartDefaults.behavior(keepSelection = true, animate = false),
+                    behavior = MochiChartDefaults.behavior(keepSelection = true, animate = !mochiReduceMotion()),
                 ) { selected ->
                     val level = selected?.let { activeLevels.getOrNull(it) }
                     val count = level?.let { group.levelCounts[it.ordinal] } ?: group.total

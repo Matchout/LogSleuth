@@ -1,11 +1,5 @@
 package io.github.shiaho777.logsleuth.app.ui.filters
 
-import ui.feice.mochi.basic.MochiSheetHeader
-import ui.feice.mochi.basic.MochiChipDefaults
-import io.github.shiaho777.logsleuth.app.ui.components.levelColor
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import io.github.shiaho777.logsleuth.app.ui.components.sleuthSegmentedColors
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -16,8 +10,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.Apps
@@ -25,21 +17,12 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
-import ui.feice.mochi.basic.MochiButton
-import ui.feice.mochi.basic.MochiButtonDefaults
-import ui.feice.mochi.basic.MochiButtonGroup
-import ui.feice.mochi.basic.MochiButtonStyle
-import ui.feice.mochi.basic.MochiChip
-import ui.feice.mochi.basic.MochiChipGroup
-import ui.feice.mochi.basic.MochiSegmentedControl
-import ui.feice.mochi.basic.MochiSegmentedDefaults
-import kotlinx.collections.immutable.toPersistentList
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -62,8 +45,24 @@ import io.github.shiaho777.logsleuth.app.ui.components.RuleField
 import io.github.shiaho777.logsleuth.app.ui.components.RuleSection
 import io.github.shiaho777.logsleuth.app.ui.components.RuleToggle
 import io.github.shiaho777.logsleuth.app.ui.components.SpringBottomSheet
+import io.github.shiaho777.logsleuth.app.ui.components.levelColor
 import io.github.shiaho777.logsleuth.app.ui.components.levelName
+import io.github.shiaho777.logsleuth.app.ui.components.sleuthScroll
+import io.github.shiaho777.logsleuth.app.ui.components.sleuthSegmentedBehavior
+import io.github.shiaho777.logsleuth.app.ui.components.sleuthSegmentedColors
+import io.github.shiaho777.logsleuth.app.ui.theme.SleuthIcon
 import io.github.shiaho777.logsleuth.app.ui.theme.SleuthMotion
+import kotlinx.collections.immutable.toPersistentList
+import ui.feice.mochi.basic.MochiButton
+import ui.feice.mochi.basic.MochiButtonDefaults
+import ui.feice.mochi.basic.MochiButtonGroup
+import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.basic.MochiChip
+import ui.feice.mochi.basic.MochiChipDefaults
+import ui.feice.mochi.basic.MochiChipGroup
+import ui.feice.mochi.basic.MochiSegmentedControl
+import ui.feice.mochi.basic.MochiSheetHeader
+import ui.feice.mochi.basic.Text
 
 @Composable
 fun FilterEditorDialog(
@@ -99,7 +98,7 @@ fun FilterEditorDialog(
             modifier = Modifier.weight(1f, fill = false)
                 .fillMaxWidth()
                 .heightIn(max = 560.dp)
-                .verticalScroll(rememberScrollState())
+                .sleuthScroll()
                 .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -107,12 +106,10 @@ fun FilterEditorDialog(
                 RuleField(draft.name, R.string.filter_preset_name, { draft = draft.copy(name = it) })
                 FilterKindButtons(draft.including) {
                     if (draft.including != it) {
-                        haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         draft = draft.copy(including = it)
                     }
                 }
                 RuleToggle(R.string.filter_enabled, draft.enabled) {
-                    haptic.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
                     draft = draft.copy(enabled = it)
                 }
             }
@@ -150,7 +147,6 @@ fun FilterEditorDialog(
                     content = MaterialTheme.colorScheme.onSurface,
                     outline = MaterialTheme.colorScheme.outlineVariant,
                     pressedContainer = MaterialTheme.colorScheme.primary.copy(alpha = 0.08f),
-                    glow = Color.Transparent,
                 )
                 MochiButton(
                     onClick = { showAppPicker = true },
@@ -160,7 +156,7 @@ fun FilterEditorDialog(
                     cornerRadius = 16.dp,
                     minHeight = 48.dp,
                 ) {
-                    Icon(Icons.Outlined.Apps, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    SleuthIcon(Icons.Outlined.Apps, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                     Text(
                         appName ?: stringResource(R.string.app_filter_all),
                         modifier = Modifier.weight(1f).padding(horizontal = 8.dp),
@@ -168,7 +164,7 @@ fun FilterEditorDialog(
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
-                    Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    SleuthIcon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, Modifier.size(18.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
 
@@ -188,14 +184,11 @@ fun FilterEditorDialog(
                     invalid = excludeRegexBad,
                 )
                 RuleToggle(R.string.filter_tag_exact, draft.tagExact) {
-                    haptic.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
                     draft = draft.copy(tagExact = it)
                 }
                 RuleToggle(R.string.filter_regex, draft.useRegex) {
                     val invalid = it && listOf(draft.query, draft.tagQuery, draft.excludeQuery).any { pattern -> CompiledFilter.isInvalidRegex(pattern) }
-                    haptic.performHapticFeedback(
-                        if (invalid) HapticFeedbackType.Reject else if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
-                    )
+                    if (invalid) haptic.performHapticFeedback(HapticFeedbackType.Reject)
                     draft = draft.copy(useRegex = it)
                 }
             }
@@ -228,7 +221,7 @@ fun FilterEditorDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Icon(
+                    SleuthIcon(
                         when (current) {
                             R.string.filter_regex_invalid -> Icons.Outlined.ErrorOutline
                             R.string.filter_ready -> Icons.Outlined.CheckCircle
@@ -254,7 +247,6 @@ fun FilterEditorDialog(
                     container = Color.Transparent,
                     content = MaterialTheme.colorScheme.primary,
                     pressedContainer = MaterialTheme.colorScheme.primary.copy(alpha = 0.1f),
-                    glow = Color.Transparent,
                 )
                 MochiButton(onClick = { close(onDismiss) }, style = MochiButtonStyle.Text, colors = cancelColors) {
                     Text(stringResource(R.string.cancel), color = MaterialTheme.colorScheme.primary)
@@ -276,7 +268,7 @@ fun FilterEditorDialog(
                         close { onSave(saved) }
                     },
                 ) {
-                    Icon(Icons.Outlined.Check, null, Modifier.size(18.dp), tint = saveContentColor)
+                    SleuthIcon(Icons.Outlined.Check, null, Modifier.size(18.dp), tint = saveContentColor)
                     Text(stringResource(R.string.save), Modifier.padding(start = 6.dp), color = saveContentColor)
                 }
             }
@@ -309,6 +301,6 @@ private fun FilterKindButtons(including: Boolean, onChange: (Boolean) -> Unit) {
         items = remember(labels) { labels.toPersistentList() },
         modifier = Modifier.fillMaxWidth(),
         colors = sleuthSegmentedColors(),
-        behavior = MochiSegmentedDefaults.behavior(height = 40.dp, pressScale = 1.05f),
+        behavior = sleuthSegmentedBehavior,
     )
 }

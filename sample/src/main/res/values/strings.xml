@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Sleuth Sample</string>
+    <string name="sample_title">LogSleuth SDK sample</string>
+    <string name="sample_intro">The embedded SDK captures logs from this app without extra permissions.</string>
+    <string name="write_logs">Write 50 log lines</string>
+    <string name="logs_written">Wrote 50 log lines</string>
+    <string name="share_logs">Share captured logs (ZIP)</string>
+    <string name="failure_title">Test failure capture</string>
+    <string name="failure_hint">These actions close the app or freeze it for 8 seconds. Reopen the app to share the captured logs.</string>
+    <string name="crash">Crash the app</string>
+    <string name="freeze">Freeze main thread (ANR)</string>
 </resources>

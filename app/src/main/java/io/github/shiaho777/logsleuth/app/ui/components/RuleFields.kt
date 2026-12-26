@@ -1,24 +1,15 @@
 package io.github.shiaho777.logsleuth.app.ui.components
 
-import ui.feice.mochi.list.MochiListSectionHeader
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -27,9 +18,9 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.shiaho777.logsleuth.app.R
 import ui.feice.mochi.basic.MochiIntField
-import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.basic.MochiTextField
 import ui.feice.mochi.list.MochiListCard
+import ui.feice.mochi.list.MochiListSectionHeader
 
 @Composable
 internal fun RuleSection(@StringRes title: Int, content: @Composable () -> Unit) {
@@ -51,18 +42,7 @@ internal fun RuleSection(@StringRes title: Int, content: @Composable () -> Unit)
 
 @Composable
 internal fun RuleToggle(@StringRes label: Int, checked: Boolean, onChange: (Boolean) -> Unit) {
-    Row(
-        modifier = Modifier.fillMaxWidth()
-            .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
-            .heightIn(min = 48.dp),
-        horizontalArrangement = Arrangement.spacedBy(16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(stringResource(label), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        Box(Modifier.clearAndSetSemantics {}) {
-            MochiSwitch(checked = checked, onCheckedChange = null)
-        }
-    }
+    SleuthSwitchRow(stringResource(label), checked, onChange, compact = true)
 }
 
 @Composable

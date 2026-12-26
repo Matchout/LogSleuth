@@ -1,8 +1,5 @@
 package io.github.shiaho777.logsleuth.app.ui.setup
 
-import androidx.compose.ui.graphics.RectangleShape
-import ui.feice.mochi.basic.MochiSurface
-import ui.feice.mochi.basic.rememberMochiToastState
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
@@ -23,8 +20,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Cable
@@ -36,10 +31,8 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Terminal
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -50,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -69,14 +63,18 @@ import io.github.shiaho777.logsleuth.app.core.root.RootStatus
 import io.github.shiaho777.logsleuth.app.core.shizuku.ShizukuStatus
 import io.github.shiaho777.logsleuth.app.data.prefs.AppLocales
 import io.github.shiaho777.logsleuth.app.ui.components.SetupLanguageMenu
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthLinkRow
 import io.github.shiaho777.logsleuth.app.ui.components.SleuthOutlinedButton
 import io.github.shiaho777.logsleuth.app.ui.components.SleuthPrimaryButton
 import io.github.shiaho777.logsleuth.app.ui.components.SleuthToastHost
 import io.github.shiaho777.logsleuth.app.ui.components.SleuthTonalButton
+import io.github.shiaho777.logsleuth.app.ui.components.sleuthScroll
 import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentBackButton
 import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentTopBar
 import io.github.shiaho777.logsleuth.app.ui.theme.SleuthGraphic
+import io.github.shiaho777.logsleuth.app.ui.theme.SleuthIcon
 import io.github.shiaho777.logsleuth.app.ui.theme.SleuthMotion
+import io.github.shiaho777.logsleuth.app.ui.theme.isNarrowWindow
 import io.github.shiaho777.logsleuth.app.ui.theme.sleuthCardColor
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
@@ -84,11 +82,12 @@ import ui.feice.mochi.basic.MochiHorizontalDivider
 import ui.feice.mochi.basic.MochiLogView
 import ui.feice.mochi.basic.MochiLogViewDefaults
 import ui.feice.mochi.basic.MochiSurface
+import ui.feice.mochi.basic.Text
 import ui.feice.mochi.basic.rememberMochiToastState
+import ui.feice.mochi.effect.content.MochiMorphIcon
 import ui.feice.mochi.list.MochiListCard
 import ui.feice.mochi.list.MochiListIconTile
 import ui.feice.mochi.list.MochiListLeadingStyle
-import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSectionHeader
 import ui.feice.mochi.list.MochiListStatusChip
 import ui.feice.mochi.shape.MochiRoundedRectangle
@@ -195,7 +194,7 @@ fun SetupScreen(
     ) { padding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
-                .verticalScroll(rememberScrollState()),
+                .sleuthScroll(),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
@@ -283,7 +282,7 @@ fun SetupScreen(
                                 scope.launch { toast.show(copied) }
                             }
                         }) {
-                            Icon(Icons.Outlined.ContentCopy, null, Modifier.size(18.dp))
+                            SleuthIcon(Icons.Outlined.ContentCopy, null, Modifier.size(18.dp))
                             Spacer(Modifier.size(8.dp))
                             Text(stringResource(R.string.setup_copy_command))
                         }
@@ -291,7 +290,7 @@ fun SetupScreen(
                             val found = viewModel.refresh()
                             scope.launch { toast.show(if (found) adbFound else adbMissing) }
                         }) {
-                            Icon(Icons.Outlined.Refresh, null, Modifier.size(18.dp))
+                            SleuthIcon(Icons.Outlined.Refresh, null, Modifier.size(18.dp))
                             Spacer(Modifier.size(8.dp))
                             Text(stringResource(R.string.setup_recheck))
                         }
@@ -353,7 +352,7 @@ private fun SetupSummary(granted: Boolean, showAdbPrompt: Boolean) {
                 cornerRadius = 14.dp,
             ) {
                 if (granted) {
-                    Icon(Icons.Filled.CheckCircle, null, Modifier.size(24.dp), tint = colors.primary)
+                    SleuthIcon(Icons.Filled.CheckCircle, null, Modifier.size(24.dp), tint = colors.primary)
                 } else {
                     SleuthGraphic(R.drawable.sleuth_access, Modifier.size(28.dp))
                 }
@@ -384,6 +383,7 @@ private fun MethodCard(
     content: @Composable () -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
+    val narrow = isNarrowWindow()
     val statusColor = when (state) {
         MethodState.READY -> colors.primary
         MethodState.DENIED -> colors.error
@@ -403,36 +403,35 @@ private fun MethodCard(
         animateHeight = false,
     ) {
         Column(Modifier.fillMaxWidth()) {
-            MochiListRow(
+            SleuthLinkRow(
                 title = stringResource(title),
                 status = {
                     MochiListStatusChip(
                         text = stringResource(status),
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
                         icon = statusIcon?.let { image ->
-                            { tint -> Icon(image, null, Modifier.size(14.dp), tint = tint) }
+                            { tint -> SleuthIcon(image, null, Modifier.size(14.dp), tint = tint) }
                         },
                         containerColor = statusColor.copy(alpha = 0.12f),
                         contentColor = statusColor,
                     )
                 },
-                leading = {
+                leading = if (narrow) null else ({
                     MochiListIconTile(
                         containerColor = colors.primary.copy(alpha = if (expanded) 0.16f else 0.08f),
                         contentColor = colors.primary,
                         size = 34.dp,
                         cornerRadius = 10.dp,
                     ) {
-                        Icon(icon, null, Modifier.size(19.dp), tint = colors.primary)
+                        SleuthIcon(icon, null, Modifier.size(19.dp), tint = colors.primary)
                     }
-                },
+                }),
                 leadingStyle = MochiListLeadingStyle.Tile,
                 leadingSize = 34.dp,
                 trailing = {
-                    Icon(
+                    MochiMorphIcon(
                         if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
-                        null,
-                        Modifier.size(20.dp),
+                        size = 22.dp,
                         tint = colors.onSurfaceVariant,
                     )
                 },

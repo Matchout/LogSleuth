@@ -2,14 +2,19 @@ package io.github.shiaho777.logsleuth.app.service
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.drawable.GradientDrawable
-import android.util.TypedValue
+import android.graphics.drawable.RippleDrawable
 import android.view.Gravity
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import android.widget.ImageButton
 import android.widget.LinearLayout
+import androidx.compose.ui.graphics.toArgb
 import io.github.shiaho777.logsleuth.app.R
+import io.github.shiaho777.logsleuth.app.ui.theme.sleuthColors
 import kotlin.math.abs
 
 /**
@@ -29,41 +34,67 @@ class BubbleView(context: Context) : LinearLayout(context) {
     private val density = resources.displayMetrics.density
     private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
 
+    private var themeMode = "system"
     private val pill = GradientDrawable().apply {
         shape = GradientDrawable.RECTANGLE
         cornerRadius = 28f * density
-        setColor(0xE6_1F1F1F.toInt())
-        setStroke((1.5f * density).toInt(), 0xFF_B0B0B0.toInt())
     }
-
-    private val recordButton = actionButton(
-        icon = R.drawable.ic_bubble_record,
-        tint = 0xFF_FF453A.toInt(),
-        description = context.getString(R.string.record_start),
-    ) { onToggleRecording?.invoke() }
+    private val recordButton = actionButton(R.drawable.ic_bubble_record, R.string.record_start) {
+        onToggleRecording?.invoke()
+    }
+    private val bookmarkButton = actionButton(R.drawable.ic_bubble_bookmark, R.string.notif_action_bookmark) {
+        onBookmark?.invoke()
+    }
+    private val hideButton = actionButton(R.drawable.ic_bubble_close, R.string.bubble_hide) {
+        onHide?.invoke()
+    }
 
     init {
         orientation = HORIZONTAL
         gravity = Gravity.CENTER
         background = pill
-        val pad = (6 * density).toInt()
+        val pad = (4 * density).toInt()
         setPadding(pad, pad, pad, pad)
-
         addView(recordButton)
-        addView(
-            actionButton(
-                icon = R.drawable.ic_bubble_bookmark,
-                tint = 0xFF_FFFFFF.toInt(),
-                description = context.getString(R.string.notif_action_bookmark),
-            ) { onBookmark?.invoke() },
-        )
-        addView(
-            actionButton(
-                icon = R.drawable.ic_bubble_close,
-                tint = 0xFF_B0B0B0.toInt(),
-                description = context.getString(R.string.bubble_hide),
-            ) { onHide?.invoke() },
-        )
+        addView(bookmarkButton)
+        addView(hideButton)
+        updatePalette()
+    }
+
+    fun setThemeMode(mode: String) {
+        if (themeMode == mode) return
+        themeMode = mode
+        updatePalette()
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        updatePalette()
+    }
+
+    private fun updatePalette() {
+        val dark = when (themeMode) {
+            "dark" -> true
+            "light" -> false
+            else -> resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        }
+        val colors = sleuthColors(context, dark)
+        pill.setColor(colors.surfaceContainerHigh.toArgb())
+        pill.setStroke(density.toInt().coerceAtLeast(1), (if (recording) colors.error else colors.outline).toArgb())
+        recordButton.setColorFilter((if (recording) colors.onError else colors.error).toArgb())
+        bookmarkButton.setColorFilter(colors.primary.toArgb())
+        hideButton.setColorFilter(colors.onSurfaceVariant.toArgb())
+        val ripple = ColorStateList.valueOf(colors.onSurface.copy(alpha = 0.16f).toArgb())
+        for (button in listOf(recordButton, bookmarkButton, hideButton)) {
+            val fill = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(if (recording && button === recordButton) colors.error.toArgb() else android.graphics.Color.TRANSPARENT)
+            }
+            button.background = RippleDrawable(ripple, fill, GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(android.graphics.Color.WHITE)
+            })
+        }
     }
 
     fun setRecording(value: Boolean) {
@@ -75,35 +106,27 @@ class BubbleView(context: Context) : LinearLayout(context) {
         recordButton.contentDescription = context.getString(
             if (value) R.string.record_stop else R.string.record_start,
         )
-        pill.setStroke(
-            (1.5f * density).toInt(),
-            if (value) 0xFF_FF453A.toInt() else 0xFF_B0B0B0.toInt(),
-        )
+        updatePalette()
+        recordButton.animate().cancel()
+        recordButton.scaleX = 0.85f
+        recordButton.scaleY = 0.85f
+        recordButton.animate().scaleX(1f).scaleY(1f).setDuration(180L).start()
     }
 
-    private fun actionButton(
-        icon: Int,
-        tint: Int,
-        description: String,
-        onClick: () -> Unit,
-    ): ImageButton = ImageButton(context).apply {
-        setImageResource(icon)
-        setColorFilter(tint)
-        contentDescription = description
-        val size = (44 * density).toInt()
-        layoutParams = LayoutParams(size, size)
-        val pad = (10 * density).toInt()
-        setPadding(pad, pad, pad, pad)
-        scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
-        val outValue = TypedValue()
-        context.theme.resolveAttribute(
-            android.R.attr.selectableItemBackgroundBorderless,
-            outValue,
-            true,
-        )
-        setBackgroundResource(outValue.resourceId)
-        setOnClickListener { onClick() }
-    }
+    private fun actionButton(icon: Int, description: Int, onClick: () -> Unit): ImageButton =
+        ImageButton(context).apply {
+            setImageResource(icon)
+            contentDescription = context.getString(description)
+            val size = (48 * density).toInt()
+            layoutParams = LayoutParams(size, size)
+            val pad = (12 * density).toInt()
+            setPadding(pad, pad, pad, pad)
+            scaleType = android.widget.ImageView.ScaleType.FIT_CENTER
+            setOnClickListener {
+                performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY)
+                onClick()
+            }
+        }
 
     private var downX = 0f
     private var downY = 0f

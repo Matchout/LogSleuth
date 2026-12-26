@@ -31,25 +31,22 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Rect
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathFillType
+import androidx.compose.ui.graphics.addOutline
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
@@ -60,15 +57,18 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import io.github.shiaho777.logsleuth.app.R
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthPrimaryButton
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthTextButton
+import io.github.shiaho777.logsleuth.app.ui.components.sleuthScroll
 import io.github.shiaho777.logsleuth.app.ui.navigation.Routes
 import io.github.shiaho777.logsleuth.app.ui.theme.SleuthMotion
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import ui.feice.mochi.anim.MochiMotionTokens
 import ui.feice.mochi.basic.MochiProgressBar
 import ui.feice.mochi.basic.MochiSurface
+import ui.feice.mochi.basic.Text
 import ui.feice.mochi.shape.MochiRoundedRectangle
-import io.github.shiaho777.logsleuth.app.ui.components.SleuthPrimaryButton
-import io.github.shiaho777.logsleuth.app.ui.components.SleuthTextButton
 
 /**
  * One tour beat.
@@ -94,7 +94,15 @@ private data class TourStep(
     val autoMs: Long = 0,
 )
 
-private val steps = listOf(
+private fun availableSteps(controller: TourController) = allSteps.filter { step ->
+    when (step.targetKey) {
+        "selectionBar" -> controller.canSelectLogs()
+        "fab" -> controller.canJumpLogs()
+        else -> true
+    }
+}
+
+private val allSteps = listOf(
     TourStep(Routes.STREAM, null, R.string.tour_intro_title, R.string.tour_intro_desc),
     TourStep(Routes.STREAM, "filterBar", R.string.tour_filter_title, R.string.tour_filter_desc),
     // Expands the filter bar itself so the detail fields are spotlighted.
@@ -157,6 +165,7 @@ fun TourOverlay(
     onNavigate: (String) -> Unit,
     onFinished: () -> Unit,
 ) {
+    var steps by remember(controller) { mutableStateOf(availableSteps(controller)) }
     var index by remember { mutableIntStateOf(0) }
     val step = steps[index]
 
@@ -170,6 +179,7 @@ fun TourOverlay(
         val now = System.nanoTime()
         if (now - lastAdvanceNs[0] < 350_000_000L) return
         lastAdvanceNs[0] = now
+        if (index == 0) steps = availableSteps(controller)
         if (index == steps.size - 1) onFinished() else index++
     }
 
@@ -211,7 +221,7 @@ fun TourOverlay(
         val density = LocalDensity.current
         val h = constraints.maxHeight.toFloat()
         val pad = with(density) { 10.dp.toPx() }
-        val corner = with(density) { 16.dp.toPx() }
+        val spotlight = remember { MochiRoundedRectangle(16.dp) }
 
         // Hole: element bounds inflated slightly; a target that has not
         // been laid out yet parks the hole off-screen (solid scrim).
@@ -228,6 +238,7 @@ fun TourOverlay(
         )
 
         val scrim = remember { Path().apply { fillType = PathFillType.EvenOdd } }
+        val cutout = remember { Path() }
 
         Canvas(
             Modifier
@@ -240,16 +251,15 @@ fun TourOverlay(
             val bounds = hole.value
             scrim.rewind()
             scrim.addRect(Rect(0f, 0f, size.width, size.height))
-            if (holeVisible) scrim.addRoundRect(RoundRect(bounds, corner, corner))
+            if (holeVisible) {
+                cutout.rewind()
+                cutout.addOutline(spotlight.createOutline(bounds.size, layoutDirection, this))
+                cutout.translate(bounds.topLeft)
+                scrim.addPath(cutout)
+            }
             drawPath(scrim, color = Color.Black.copy(alpha = 0.72f))
             if (holeVisible) {
-                drawRoundRect(
-                    color = Color.White.copy(alpha = 0.85f),
-                    topLeft = bounds.topLeft,
-                    size = bounds.size,
-                    cornerRadius = CornerRadius(corner),
-                    style = Stroke(width = 2.dp.toPx()),
-                )
+                drawPath(cutout, color = Color.White.copy(alpha = 0.85f), style = Stroke(width = 2.dp.toPx()))
             }
         }
 
@@ -271,16 +281,13 @@ fun TourOverlay(
         }.coerceIn(topMargin, (h - cardH - bottomMargin).coerceAtLeast(topMargin))
         val animCardTop by animateFloatAsState(
             targetValue = cardTop,
-            animationSpec = spring(
-                dampingRatio = Spring.DampingRatioNoBouncy,
-                stiffness = Spring.StiffnessMediumLow,
-            ),
+            animationSpec = MochiMotionTokens.Page,
             label = "cardTop",
         )
 
         TourCard(
+            steps = steps,
             index = index,
-            count = steps.size,
             isLast = index == steps.size - 1,
             onSkip = onFinished,
             onNext = ::advance,
@@ -302,19 +309,20 @@ fun TourOverlay(
 
 @Composable
 private fun TourCard(
+    steps: List<TourStep>,
     index: Int,
-    count: Int,
     isLast: Boolean,
     onSkip: () -> Unit,
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val count = steps.size
     MochiSurface(
         shape = MochiRoundedRectangle(28.dp),
         color = MaterialTheme.colorScheme.surfaceContainerLowest,
         modifier = modifier,
     ) {
-        Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp)) {
+        Column(Modifier.sleuthScroll().padding(horizontal = 18.dp, vertical = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 MochiProgressBar(
                     progress = (index + 1f) / count,
@@ -340,8 +348,7 @@ private fun TourCard(
                 Column {
                     Text(
                         stringResource(steps[it].titleRes),
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.SemiBold),
                     )
                     Spacer(Modifier.height(6.dp))
                     Text(

@@ -1,9 +1,5 @@
 package io.github.shiaho777.logsleuth.app.ui.crashes
 
-import ui.feice.mochi.list.MochiSwipeAction
-import ui.feice.mochi.list.MochiSwipeRow
-import ui.feice.mochi.basic.rememberMochiToastState
-import ui.feice.mochi.effect.scroll.mochiScrollIndicator
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -15,7 +11,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
@@ -28,15 +23,21 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.github.shiaho777.logsleuth.app.R
 import io.github.shiaho777.logsleuth.app.ui.components.EmptyState
-import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentTopBar
-import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentBarIconButton
-import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentBackButton
-import androidx.compose.ui.semantics.contentDescription
 import io.github.shiaho777.logsleuth.app.ui.components.SleuthToastHost
+import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentBackButton
+import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentBarIconButton
+import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentTopBar
+import io.github.shiaho777.logsleuth.app.ui.theme.SleuthIcon
+import ui.feice.mochi.basic.rememberMochiToastState
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.effect.scroll.mochiScrollIndicator
+import ui.feice.mochi.list.MochiSwipeAction
+import ui.feice.mochi.list.MochiSwipeRow
 
 @Composable
 fun AppCrashesScreen(
@@ -85,7 +86,7 @@ fun AppCrashesScreen(
                         enabled = crashes.isNotEmpty(),
                         tooltip = stringResource(R.string.crash_delete_all),
                     ) {
-                        Icon(
+                        SleuthIcon(
                             Icons.Default.Delete,
                             contentDescription = stringResource(R.string.crash_delete_all),
                             tint = MaterialTheme.colorScheme.onSurface,
@@ -104,6 +105,7 @@ fun AppCrashesScreen(
         } else {
             Box(Modifier.fillMaxSize().padding(padding), contentAlignment = Alignment.TopCenter) {
                 LazyColumn(
+                    flingBehavior = MochiScrollDefaults.flingBehavior(),
                     state = listState,
                     modifier = Modifier.widthIn(max = 720.dp).fillMaxSize().mochiScrollIndicator(listState, interactive = false),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -119,7 +121,7 @@ fun AppCrashesScreen(
                                     onClick = { viewModel.requestDelete(crash) },
                                     contentColor = MaterialTheme.colorScheme.onError,
                                     removesRow = true,
-                                    icon = { tint -> Icon(Icons.Default.Delete, contentDescription = null, tint = tint) },
+                                    icon = { tint -> SleuthIcon(Icons.Default.Delete, contentDescription = null, tint = tint) },
                                 ),
                             ),
                             fullSwipe = true,

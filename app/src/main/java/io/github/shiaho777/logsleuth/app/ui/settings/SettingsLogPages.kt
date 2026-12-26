@@ -1,12 +1,5 @@
 package io.github.shiaho777.logsleuth.app.ui.settings
 
-import ui.feice.mochi.shape.MochiRoundedRectangle
-import ui.feice.mochi.basic.MochiLogView
-import ui.feice.mochi.basic.MochiLogViewDefaults
-import ui.feice.mochi.basic.MochiSurface
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import io.github.shiaho777.logsleuth.app.ui.components.sleuthChipColors
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -32,52 +25,55 @@ import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.shiaho777.logsleuth.app.R
-import io.github.shiaho777.logsleuth.app.ui.components.LocalAppIconCache
-import ui.feice.mochi.basic.MochiChip
-import ui.feice.mochi.basic.MochiChipGroup
-import ui.feice.mochi.basic.MochiTipPopover
-import ui.feice.mochi.list.MochiListDefaults
-import ui.feice.mochi.list.MochiListIconTile
-import ui.feice.mochi.list.MochiListLeadingStyle
-import ui.feice.mochi.list.MochiListRow
-import kotlinx.collections.immutable.persistentListOf
 import io.github.shiaho777.logsleuth.app.core.logcat.AccessPolicy
 import io.github.shiaho777.logsleuth.app.core.logcat.DateTimePatterns
 import io.github.shiaho777.logsleuth.app.core.logcat.LogLevel
 import io.github.shiaho777.logsleuth.app.core.logcat.LogcatEntry
-import io.github.shiaho777.logsleuth.app.core.logcat.VisibleColumns
-import io.github.shiaho777.logsleuth.app.core.logcat.formatVisible
 import io.github.shiaho777.logsleuth.app.core.root.RootStatus
 import io.github.shiaho777.logsleuth.app.data.prefs.Settings
-import kotlin.math.roundToInt
-import ui.feice.mochi.basic.MochiTextField
+import io.github.shiaho777.logsleuth.app.ui.components.LocalAppIconCache
+import io.github.shiaho777.logsleuth.app.ui.components.LogRowContent
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthSwitchRow
 import io.github.shiaho777.logsleuth.app.ui.components.SleuthTextButton
-import ui.feice.mochi.basic.MochiCheckbox
+import io.github.shiaho777.logsleuth.app.ui.components.sleuthChipColors
 import io.github.shiaho777.logsleuth.app.ui.components.sleuthFieldColors
+import io.github.shiaho777.logsleuth.app.ui.theme.LocalLogTextScale
+import io.github.shiaho777.logsleuth.app.ui.theme.SleuthIcon
+import kotlin.math.roundToInt
+import ui.feice.mochi.basic.MochiCheckbox
+import ui.feice.mochi.basic.MochiChip
+import ui.feice.mochi.basic.MochiChipGroup
+import ui.feice.mochi.basic.MochiSurface
+import ui.feice.mochi.basic.MochiTextField
+import ui.feice.mochi.basic.MochiTipPopover
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.list.MochiListDefaults
+import ui.feice.mochi.list.MochiListIconTile
+import ui.feice.mochi.list.MochiListLeadingStyle
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.shape.MochiRoundedRectangle
 
 private val accessModes = listOf(
     AccessPolicy.AUTO to R.string.access_mode_auto,
@@ -129,7 +125,7 @@ internal fun AccessSettings(settings: Settings, viewModel: SettingsViewModel, on
                 rootStatus == RootStatus.DENIED -> R.string.setup_root_denied
                 else -> R.string.settings_root_desc
             }
-            SettingsSwitch(
+            SleuthSwitchRow(
                 title = stringResource(R.string.settings_root),
                 subtitle = stringResource(rootDetail),
                 checked = settings.rootEnabled,
@@ -151,15 +147,17 @@ internal fun AccessSettings(settings: Settings, viewModel: SettingsViewModel, on
 internal fun StreamSettings(settings: Settings, viewModel: SettingsViewModel) {
     SettingsGroup(R.string.settings_group_log_appearance) {
         SettingsPanel {
-            LogAppearancePreview(settings)
+            var previewScale by remember(settings.logTextScale) { mutableStateOf(settings.logTextScale) }
+            LogAppearancePreview(previewScale)
             SettingsSlider(
                 title = stringResource(R.string.settings_log_text_size),
                 value = settings.logTextScale,
                 range = 0.75f..1.50f,
+                onPreview = { previewScale = it },
                 onCommit = { viewModel.setLogTextScale(it) },
             ) { stringResource(R.string.settings_percent_value, (it * 100).roundToInt()) }
             SettingsDivider()
-            SettingsSwitch(
+            SleuthSwitchRow(
                 title = stringResource(R.string.settings_logs_expanded),
                 checked = settings.logsExpanded,
                 onCheckedChange = viewModel::setLogsExpanded,
@@ -228,7 +226,7 @@ internal fun StreamSettings(settings: Settings, viewModel: SettingsViewModel) {
                 onCommit = { viewModel.setBufferSize(it.roundToInt()) },
             ) { stringResource(R.string.settings_buffer_size_value, it.roundToInt()) }
             SettingsDivider()
-            SettingsSwitch(
+            SleuthSwitchRow(
                 title = stringResource(R.string.settings_live_only),
                 subtitle = stringResource(R.string.settings_live_only_desc),
                 checked = settings.liveOnlyOnStart,
@@ -238,7 +236,7 @@ internal fun StreamSettings(settings: Settings, viewModel: SettingsViewModel) {
     }
     SettingsGroup(R.string.settings_group_search) {
         SettingsPanel {
-            SettingsSwitch(
+            SleuthSwitchRow(
                 title = stringResource(R.string.settings_search_case),
                 checked = settings.searchCaseSensitive,
                 onCheckedChange = viewModel::setSearchCaseSensitive,
@@ -248,34 +246,19 @@ internal fun StreamSettings(settings: Settings, viewModel: SettingsViewModel) {
 }
 
 @Composable
-private fun LogAppearancePreview(settings: Settings) {
+private fun LogAppearancePreview(scale: Float) {
     val sample = stringResource(R.string.settings_log_preview_message)
     val appName = stringResource(R.string.app_name)
-    val preview = remember(settings, sample, appName) {
-        formatVisible(
-            entry = LogcatEntry(
-                timestampMillis = 1_795_864_853_127L,
-                pid = 4201,
-                tid = 4280,
-                uid = 10234,
-                level = LogLevel.I,
-                tag = "LogcatEngine",
-                message = sample,
-                raw = "",
-            ),
-            columns = VisibleColumns(
-                showDate = settings.showLogDate,
-                showTime = settings.showLogTime,
-                showUid = settings.showLogUid,
-                showPid = settings.showLogPid,
-                showTid = settings.showLogTid,
-                showTag = settings.showLogTag,
-                showPackage = settings.showLogPackage,
-                datePattern = settings.datePattern,
-                timePattern = settings.timePattern,
-                timeFormat = settings.logTimeFormat,
-            ),
-            appLabel = appName,
+    val preview = remember(sample) {
+        LogcatEntry(
+            timestampMillis = 1_795_864_853_127L,
+            pid = 4201,
+            tid = 4280,
+            uid = 10234,
+            level = LogLevel.I,
+            tag = "LogcatEngine",
+            message = sample,
+            raw = "",
         )
     }
     MochiSurface(
@@ -292,22 +275,9 @@ private fun LogAppearancePreview(settings: Settings) {
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            MochiLogView(
-                lines = remember(preview) { persistentListOf(preview) },
-                followTail = false,
-                textStyle = MaterialTheme.typography.bodySmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = (12 * settings.logTextScale).sp,
-                    lineHeight = (17 * settings.logTextScale).sp,
-                ),
-                colors = MochiLogViewDefaults.colors(
-                    container = Color.Transparent,
-                    content = MaterialTheme.colorScheme.onSurface,
-                ),
-                shape = MochiRoundedRectangle(12.dp),
-                contentPadding = PaddingValues(0.dp),
-                modifier = Modifier.fillMaxWidth(),
-            )
+            CompositionLocalProvider(LocalLogTextScale provides scale) {
+                LogRowContent(entry = preview, previewApp = appName)
+            }
         }
     }
 }
@@ -336,7 +306,7 @@ private fun TimestampPatternField(pattern: String, @StringRes label: Int, onChan
                 onVisibleChange = { helpVisible = it },
                 message = stringResource(R.string.settings_pattern_help_text),
                 icon = {
-                    Icon(
+                    SleuthIcon(
                         Icons.Outlined.Info,
                         contentDescription = null,
                         modifier = Modifier.size(24.dp),
@@ -345,7 +315,7 @@ private fun TimestampPatternField(pattern: String, @StringRes label: Int, onChan
                 },
                 size = 32.dp,
             ) {
-                Icon(
+                SleuthIcon(
                     Icons.Outlined.Info,
                     contentDescription = helpTitle,
                     modifier = Modifier.size(18.dp),
@@ -408,7 +378,7 @@ internal fun RecordingSettings(settings: Settings, viewModel: SettingsViewModel)
     }
     SettingsGroup(R.string.settings_group_recording_controls) {
         SettingsPanel {
-            SettingsSwitch(
+            SleuthSwitchRow(
                 title = stringResource(R.string.settings_bubble),
                 subtitle = stringResource(R.string.settings_bubble_desc),
                 checked = settings.bubbleEnabled && overlayAllowed,
@@ -422,13 +392,13 @@ internal fun RecordingSettings(settings: Settings, viewModel: SettingsViewModel)
     }
     SettingsGroup(R.string.settings_group_export) {
         SettingsPanel {
-            SettingsSwitch(
+            SleuthSwitchRow(
                 title = stringResource(R.string.settings_include_device_zip),
                 checked = settings.includeDeviceInfoInZip,
                 onCheckedChange = viewModel::setIncludeDeviceInfoInZip,
             )
             SettingsDivider()
-            SettingsSwitch(
+            SleuthSwitchRow(
                 title = stringResource(R.string.settings_include_app_zip),
                 checked = settings.includeAppInfoInZip,
                 onCheckedChange = viewModel::setIncludeAppInfoInZip,
@@ -461,7 +431,7 @@ internal fun CrashSettings(settings: Settings, viewModel: SettingsViewModel) {
 
     SettingsGroup(R.string.settings_group_crash_alerts) {
         SettingsPanel {
-            SettingsSwitch(
+            SleuthSwitchRow(
                 title = stringResource(R.string.settings_crash_notifications),
                 checked = crashNotifications,
                 onCheckedChange = { enabled ->
@@ -490,7 +460,7 @@ internal fun CrashSettings(settings: Settings, viewModel: SettingsViewModel) {
                 )
             }
             SettingsDivider()
-            SettingsSwitch(
+            SleuthSwitchRow(
                 title = stringResource(R.string.settings_separate_channels),
                 subtitle = stringResource(R.string.settings_separate_channels_desc),
                 checked = settings.separateCrashChannels,
@@ -534,7 +504,7 @@ internal fun CrashSettings(settings: Settings, viewModel: SettingsViewModel) {
     }
     SettingsGroup(R.string.settings_group_crash_behavior) {
         SettingsPanel {
-            SettingsSwitch(
+            SleuthSwitchRow(
                 title = stringResource(R.string.settings_watch_boot),
                 subtitle = stringResource(R.string.settings_watch_boot_desc),
                 checked = settings.watchOnBoot,
@@ -549,7 +519,7 @@ internal fun CrashSettings(settings: Settings, viewModel: SettingsViewModel) {
                 )
             }
             SettingsDivider()
-            SettingsSwitch(
+            SleuthSwitchRow(
                 title = stringResource(R.string.settings_open_crashes_startup),
                 checked = settings.openCrashesOnStartup,
                 onCheckedChange = viewModel::setOpenCrashesOnStartup,
@@ -616,8 +586,7 @@ private fun CrashPolicyColumnHeading(title: String) {
     Text(
         title,
         modifier = Modifier.width(68.dp),
-        textAlign = TextAlign.Center,
-        style = MaterialTheme.typography.labelLarge,
+        style = MaterialTheme.typography.labelLarge.copy(textAlign = TextAlign.Center),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
 }

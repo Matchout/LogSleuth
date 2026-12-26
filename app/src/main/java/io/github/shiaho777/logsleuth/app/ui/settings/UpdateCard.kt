@@ -15,9 +15,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -32,16 +30,20 @@ import io.github.shiaho777.logsleuth.app.R
 import io.github.shiaho777.logsleuth.app.core.update.DlStatus
 import io.github.shiaho777.logsleuth.app.core.update.ReleaseInfo
 import io.github.shiaho777.logsleuth.app.core.update.UpdateUiState
-import java.util.Locale
 import io.github.shiaho777.logsleuth.app.ui.components.SleuthIconButton
 import io.github.shiaho777.logsleuth.app.ui.components.SleuthPrimaryButton
 import io.github.shiaho777.logsleuth.app.ui.components.SleuthTextButton
 import io.github.shiaho777.logsleuth.app.ui.components.SleuthTonalButton
+import io.github.shiaho777.logsleuth.app.ui.theme.SleuthIcon
+import java.util.Locale
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiHorizontalDivider
 import ui.feice.mochi.basic.MochiIconButton
-import ui.feice.mochi.basic.MochiMorphIndicator
 import ui.feice.mochi.basic.MochiTaskProgressCard
+import ui.feice.mochi.basic.MochiWavyProgressRing
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.effect.content.mochiAnimateHeight
+import ui.feice.mochi.effect.glow.mochiPressIndication
 import ui.feice.mochi.list.MochiListDisclosure
 import ui.feice.mochi.list.MochiListRow
 
@@ -75,7 +77,7 @@ internal fun UpdateCard(
                         )
                     } else {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Icon(
+                            SleuthIcon(
                                 Icons.Filled.CheckCircle, null,
                                 modifier = Modifier.size(16.dp),
                                 tint = MaterialTheme.colorScheme.primary,
@@ -109,7 +111,7 @@ internal fun UpdateCard(
 private fun CheckButton(checking: Boolean, onCheck: () -> Unit) {
     SleuthTonalButton(onClick = onCheck, enabled = !checking) {
         if (checking) {
-            MochiMorphIndicator(size = 24.dp)
+            MochiWavyProgressRing(progress = null, size = 24.dp, strokeWidth = 2.dp, amplitude = 1.dp)
             Spacer(Modifier.width(8.dp))
         }
         Text(stringResource(if (checking) R.string.update_checking else R.string.update_check))
@@ -144,7 +146,8 @@ private fun UpdateAvailableBody(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 maxLines = if (expanded) Int.MAX_VALUE else 4,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.clickable { expanded = !expanded },
+                modifier = Modifier.mochiAnimateHeight()
+                    .clickable(interactionSource = null, indication = mochiPressIndication()) { expanded = !expanded },
             )
         }
 
@@ -159,7 +162,7 @@ private fun UpdateAvailableBody(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             else -> SleuthPrimaryButton(onClick = { onDownload(release) }, Modifier.fillMaxWidth()) {
-                Icon(Icons.Filled.Download, null, Modifier.size(18.dp))
+                SleuthIcon(Icons.Filled.Download, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.update_download))
             }
@@ -203,7 +206,7 @@ private fun DownloadBlock(
                         onClick = onPause,
                         style = MochiButtonStyle.Text,
                     ) {
-                        Icon(
+                        SleuthIcon(
                             Icons.Filled.Pause,
                             contentDescription = stringResource(R.string.update_pause),
                         )
@@ -212,7 +215,7 @@ private fun DownloadBlock(
                         onClick = onResume,
                         style = MochiButtonStyle.Text,
                     ) {
-                        Icon(
+                        SleuthIcon(
                             Icons.Filled.PlayArrow,
                             contentDescription = stringResource(R.string.update_resume),
                         )
@@ -270,7 +273,7 @@ private fun VersionHistory(
                 trailing = if (r.apkUrl != null && r.tag != downloadingTag) {
                     {
                         SleuthIconButton(onClick = { onDownload(r) }) {
-                            Icon(
+                            SleuthIcon(
                                 Icons.Filled.Download,
                                 contentDescription = stringResource(R.string.update_download),
                                 tint = MaterialTheme.colorScheme.primary,

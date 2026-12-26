@@ -1,17 +1,5 @@
 package io.github.shiaho777.logsleuth.app.ui.sessions
 
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.ui.graphics.RectangleShape
-import ui.feice.mochi.list.MochiSwipeAction
-import ui.feice.mochi.list.MochiSwipeRow
-import ui.feice.mochi.list.MochiListIconTile
-import ui.feice.mochi.list.MochiListStatusChip
-import ui.feice.mochi.basic.MochiSurface
-import ui.feice.mochi.basic.rememberMochiToastState
-import ui.feice.mochi.basic.rememberSaveableMochiSheetState
-import ui.feice.mochi.effect.scroll.mochiScrollIndicator
-import io.github.shiaho777.logsleuth.app.ui.components.SessionShareSheet
-import io.github.shiaho777.logsleuth.app.ui.components.sleuthChipColors
 import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
@@ -32,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.wrapContentSize
@@ -46,10 +35,8 @@ import androidx.compose.material.icons.filled.Notes
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -61,6 +48,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -71,8 +59,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.github.shiaho777.logsleuth.app.R
-import ui.feice.mochi.basic.MochiChip
-import ui.feice.mochi.basic.MochiChipGroup
 import io.github.shiaho777.logsleuth.app.core.export.SessionExporter
 import io.github.shiaho777.logsleuth.app.core.export.sessionFileName
 import io.github.shiaho777.logsleuth.app.core.importer.LogImporter
@@ -80,25 +66,39 @@ import io.github.shiaho777.logsleuth.app.data.db.EXAMPLE_SESSION_KIND
 import io.github.shiaho777.logsleuth.app.data.db.SessionEntity
 import io.github.shiaho777.logsleuth.app.service.RecordingState
 import io.github.shiaho777.logsleuth.app.ui.components.EmptyState
+import io.github.shiaho777.logsleuth.app.ui.components.SearchBarTransition
 import io.github.shiaho777.logsleuth.app.ui.components.SearchInputBar
-import io.github.shiaho777.logsleuth.app.ui.components.SpringAlertDialog
+import io.github.shiaho777.logsleuth.app.ui.components.SessionShareSheet
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthIconMenu
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthNameDialog
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthPrimaryButton
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthTextButton
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthToastHost
+import io.github.shiaho777.logsleuth.app.ui.components.sleuthChipColors
 import io.github.shiaho777.logsleuth.app.ui.guide.tourTarget
 import io.github.shiaho777.logsleuth.app.ui.navigation.LocalSharedTransitionScope
+import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentBarIconButton
 import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentCard
 import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentTopBar
 import io.github.shiaho777.logsleuth.app.ui.theme.SleuthGraphic
+import io.github.shiaho777.logsleuth.app.ui.theme.SleuthIcon
+import io.github.shiaho777.logsleuth.app.ui.theme.isNarrowWindow
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
-import ui.feice.mochi.basic.MochiDialogAction
-import ui.feice.mochi.basic.MochiDialogActionRole
-import ui.feice.mochi.basic.MochiDialogTextField
-import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentBarIconButton
-import kotlinx.collections.immutable.toImmutableList
-import io.github.shiaho777.logsleuth.app.ui.components.SleuthPrimaryButton
-import io.github.shiaho777.logsleuth.app.ui.components.SleuthTextButton
-import ui.feice.mochi.basic.MochiIconDropdown
+import ui.feice.mochi.basic.MochiChip
+import ui.feice.mochi.basic.MochiChipGroup
 import ui.feice.mochi.basic.MochiItem
-import io.github.shiaho777.logsleuth.app.ui.components.SleuthToastHost
+import ui.feice.mochi.basic.MochiSurface
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.basic.rememberMochiToastState
+import ui.feice.mochi.basic.rememberSaveableMochiSheetState
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.effect.scroll.mochiScrollIndicator
+import ui.feice.mochi.list.MochiListIconTile
+import ui.feice.mochi.list.MochiListStatusChip
+import ui.feice.mochi.list.MochiSwipeAction
+import ui.feice.mochi.list.MochiSwipeRow
 
 @Composable
 fun SessionsScreen(
@@ -175,34 +175,36 @@ fun SessionsScreen(
     Box(Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
-            if (searchOpen) {
-                MochiSurface(shape = androidx.compose.ui.graphics.RectangleShape, color = io.github.shiaho777.logsleuth.app.ui.theme.sleuthGroupBackground()) {
-                    SearchInputBar(
-                        query = searchQuery,
-                        label = stringResource(R.string.sessions_search),
-                        onQueryChange = { searchQuery = it },
-                        onClose = ::closeSearch,
-                        modifier = Modifier.statusBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
+            SearchBarTransition(searchOpen) { searching ->
+                if (searching) {
+                    MochiSurface(shape = androidx.compose.ui.graphics.RectangleShape, color = io.github.shiaho777.logsleuth.app.ui.theme.sleuthGroupBackground()) {
+                        SearchInputBar(
+                            query = searchQuery,
+                            label = stringResource(R.string.sessions_search),
+                            onQueryChange = { searchQuery = it; listState.requestScrollToItem(0) },
+                            onClose = ::closeSearch,
+                            modifier = Modifier.statusBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
+                        )
+                    }
+                } else {
+                    InstrumentTopBar(
+                        title = stringResource(R.string.sessions_title),
+                        actions = {
+                            InstrumentBarIconButton(
+                                onClick = { searchOpen = true },
+                                tooltip = stringResource(R.string.sessions_search),
+                            ) {
+                                SleuthIcon(Icons.Default.Search, contentDescription = stringResource(R.string.sessions_search), tint = MaterialTheme.colorScheme.onSurface)
+                            }
+                            InstrumentBarIconButton(
+                                onClick = { importLauncher.launch(LogImporter.documentTypes()) },
+                                tooltip = stringResource(R.string.import_logs),
+                            ) {
+                                SleuthIcon(Icons.Default.FileUpload, contentDescription = stringResource(R.string.import_logs), tint = MaterialTheme.colorScheme.onSurface)
+                            }
+                        },
                     )
                 }
-            } else {
-                InstrumentTopBar(
-                    title = stringResource(R.string.sessions_title),
-                    actions = {
-                        InstrumentBarIconButton(
-                            onClick = { searchOpen = true },
-                            tooltip = stringResource(R.string.sessions_search),
-                        ) {
-                            Icon(Icons.Default.Search, contentDescription = stringResource(R.string.sessions_search), tint = MaterialTheme.colorScheme.onSurface)
-                        }
-                        InstrumentBarIconButton(
-                            onClick = { importLauncher.launch(LogImporter.documentTypes()) },
-                            tooltip = stringResource(R.string.import_logs),
-                        ) {
-                            Icon(Icons.Default.FileUpload, contentDescription = stringResource(R.string.import_logs), tint = MaterialTheme.colorScheme.onSurface)
-                        }
-                    },
-                )
             }
         },
     ) { padding ->
@@ -222,7 +224,8 @@ fun SessionsScreen(
                         MochiChip(
                             label = stringResource(choice.label),
                             selected = category == choice,
-                            onClick = { category = choice },
+                            showCheck = true,
+                            onClick = { category = choice; listState.requestScrollToItem(0) },
                             colors = sleuthChipColors(),
                         )
                     }
@@ -249,6 +252,7 @@ fun SessionsScreen(
                 )
             } else {
                 LazyColumn(
+                    flingBehavior = MochiScrollDefaults.flingBehavior(),
                     state = listState,
                     modifier = Modifier.fillMaxSize().mochiScrollIndicator(listState, interactive = false),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -292,7 +296,7 @@ fun SessionsScreen(
                                         onClick = { viewModel.requestDelete(session) },
                                         contentColor = MaterialTheme.colorScheme.onError,
                                         removesRow = true,
-                                        icon = { tint -> Icon(Icons.Default.Delete, contentDescription = null, tint = tint) },
+                                        icon = { tint -> SleuthIcon(Icons.Default.Delete, contentDescription = null, tint = tint) },
                                     ),
                                 ),
                                 fullSwipe = true,
@@ -307,38 +311,15 @@ fun SessionsScreen(
         SleuthToastHost(toast)
     }
 
-    renameTarget?.let { session ->
-        SpringAlertDialog(
-            onDismissRequest = { renameTarget = null },
-            title = stringResource(R.string.session_rename),
-            actions = listOf(
-                MochiDialogAction(
-                    label = stringResource(R.string.close),
-                    role = MochiDialogActionRole.Cancel,
-                    onClick = { renameTarget = null },
-                ),
-                MochiDialogAction(
-                    label = stringResource(R.string.session_rename),
-                    role = MochiDialogActionRole.Primary,
-                    enabled = renameText.isNotBlank(),
-                    onClick = {
-                        val name = renameText
-                        if (name.isNotBlank()) {
-                            viewModel.rename(session, name)
-                            renameTarget = null
-                        }
-                    },
-                ),
-            ),
-            content = {
-                MochiDialogTextField(
-                    value = renameText,
-                    onValueChange = { renameText = it },
-                    placeholder = stringResource(R.string.session_rename_hint),
-                )
-            },
-        )
-    }
+    SleuthNameDialog(
+        visible = renameTarget != null,
+        title = stringResource(R.string.session_rename),
+        placeholder = stringResource(R.string.session_rename_hint),
+        value = renameText,
+        onValueChange = { renameText = it },
+        onDismiss = { renameTarget = null },
+        onConfirm = { name -> renameTarget?.let { viewModel.rename(it, name) } },
+    )
 
     val shareFailedMsg = stringResource(R.string.share_failed)
     val saveFailedMsg = stringResource(R.string.save_failed)
@@ -422,6 +403,26 @@ private fun SessionCard(
             else -> if (!isLive) onDelete()
         }
     }
+    val narrow = isNarrowWindow()
+    val metadata: @Composable () -> Unit = {
+        FlowRow(
+            modifier = Modifier.padding(top = 4.dp),
+            itemVerticalAlignment = Alignment.CenterVertically,
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            MochiListStatusChip(
+                text = stringResource(if (isLive) R.string.session_recording_live else category.label),
+                containerColor = if (isLive) colors.error.copy(alpha = 0.12f) else colors.primary.copy(alpha = 0.12f),
+                contentColor = if (isLive) colors.error else colors.primary,
+            )
+            Text(
+                date,
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.onSurfaceVariant,
+            )
+        }
+    }
     InstrumentCard(
         onClick = onOpen,
         modifier = modifier.fillMaxWidth().then(
@@ -439,54 +440,40 @@ private fun SessionCard(
     ) {
         Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                MochiListIconTile(
-                    containerColor = if (isLive) colors.error.copy(alpha = 0.12f) else colors.primary.copy(alpha = 0.10f),
-                    contentColor = if (isLive) colors.error else colors.primary,
-                    size = 40.dp,
-                    cornerRadius = 12.dp,
-                ) {
-                    if (isLive) {
-                        Icon(Icons.Default.FiberManualRecord, null, Modifier.size(16.dp), tint = colors.error)
-                    } else {
-                        SleuthGraphic(
-                            if (category == SessionCategory.EXAMPLE) R.drawable.sleuth_report else R.drawable.sleuth_archive,
-                            Modifier.size(26.dp),
-                            tint = colors.primary,
-                        )
+                if (!narrow) {
+                    MochiListIconTile(
+                        containerColor = if (isLive) colors.error.copy(alpha = 0.12f) else colors.primary.copy(alpha = 0.10f),
+                        contentColor = if (isLive) colors.error else colors.primary,
+                        size = 40.dp,
+                        cornerRadius = 12.dp,
+                    ) {
+                        if (isLive) {
+                            SleuthIcon(Icons.Default.FiberManualRecord, null, Modifier.size(16.dp), tint = colors.error)
+                        } else {
+                            SleuthGraphic(
+                                if (category == SessionCategory.EXAMPLE) R.drawable.sleuth_report else R.drawable.sleuth_archive,
+                                Modifier.size(26.dp),
+                                tint = colors.primary,
+                            )
+                        }
                     }
+                    Spacer(Modifier.width(10.dp))
                 }
-                Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(session.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Row(
-                        modifier = Modifier.padding(top = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        MochiListStatusChip(
-                            text = stringResource(if (isLive) R.string.session_recording_live else category.label),
-                            containerColor = if (isLive) colors.error.copy(alpha = 0.12f) else colors.primary.copy(alpha = 0.12f),
-                            contentColor = if (isLive) colors.error else colors.primary,
-                        )
-                        Text(
-                            date,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = colors.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
+                    if (!narrow) metadata()
                 }
-                MochiIconDropdown(
+                SleuthIconMenu(
                     expanded = menuOpen,
                     onExpandedChange = { menuOpen = it },
                     items = sessionMenuItems,
                     onItemClick = onMenuClick,
                     modifier = Modifier.semantics { contentDescription = more },
                 ) {
-                    Icon(Icons.Default.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                    SleuthIcon(Icons.Default.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
+            if (narrow) metadata()
             FlowRow(
                 modifier = Modifier.fillMaxWidth().padding(start = 4.dp, top = 6.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
@@ -519,7 +506,7 @@ private fun LiveLineMetric(recording: StateFlow<RecordingState>, fallback: Long)
 private fun SessionMetric(icon: ImageVector, value: String) {
     val color = MaterialTheme.colorScheme.onSurfaceVariant
     Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(14.dp), tint = color)
+        SleuthIcon(icon, contentDescription = null, modifier = Modifier.size(14.dp), tint = color)
         Text(value, style = MaterialTheme.typography.labelMedium, color = color)
     }
 }

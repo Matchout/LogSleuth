@@ -5,7 +5,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FolderZip
 import androidx.compose.material.icons.outlined.SaveAlt
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
@@ -13,6 +12,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import io.github.shiaho777.logsleuth.app.R
 import io.github.shiaho777.logsleuth.app.ui.theme.SleuthGraphic
+import io.github.shiaho777.logsleuth.app.ui.theme.SleuthIcon
 import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.MochiShareAction
 import ui.feice.mochi.basic.MochiSharePreview
@@ -59,20 +59,20 @@ internal fun SessionShareSheet(
             MochiShareAction(
                 id = "zip",
                 label = zipLabel,
-                icon = { tint -> Icon(Icons.Outlined.FolderZip, contentDescription = null, modifier = Modifier.size(22.dp), tint = tint) },
+                icon = { tint -> SleuthIcon(Icons.Outlined.FolderZip, contentDescription = null, modifier = Modifier.size(22.dp), tint = tint) },
                 onClick = onShareZip,
             ),
             MochiShareAction(
                 id = "txt",
                 label = txtLabel,
-                icon = { tint -> Icon(Icons.Outlined.Description, contentDescription = null, modifier = Modifier.size(22.dp), tint = tint) },
+                icon = { tint -> SleuthIcon(Icons.Outlined.Description, contentDescription = null, modifier = Modifier.size(22.dp), tint = tint) },
                 onClick = onShareTxt,
             ),
             MochiShareAction(
                 id = "save",
                 label = saveLabel,
                 group = 1,
-                icon = { tint -> Icon(Icons.Outlined.SaveAlt, contentDescription = null, modifier = Modifier.size(22.dp), tint = tint) },
+                icon = { tint -> SleuthIcon(Icons.Outlined.SaveAlt, contentDescription = null, modifier = Modifier.size(22.dp), tint = tint) },
                 onClick = onSaveTo,
             ),
         ),

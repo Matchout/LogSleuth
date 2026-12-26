@@ -1,30 +1,24 @@
 package io.github.shiaho777.logsleuth.app.ui.components
 
-import ui.feice.mochi.shape.MochiRoundedRectangle
-import ui.feice.mochi.basic.MochiToastState
-import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.layout.sizeIn
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Info
-import androidx.compose.material3.Icon
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -37,8 +31,8 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.customActions
-import androidx.compose.ui.semantics.invisibleToUser
 import androidx.compose.ui.semantics.onClick
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -61,7 +55,10 @@ import io.github.shiaho777.logsleuth.app.core.text.ClipboardGuard
 import io.github.shiaho777.logsleuth.app.core.text.matchRanges
 import io.github.shiaho777.logsleuth.app.ui.theme.LocalLevelColors
 import io.github.shiaho777.logsleuth.app.ui.theme.LocalLogTextScale
-import androidx.compose.ui.semantics.contentDescription
+import io.github.shiaho777.logsleuth.app.ui.theme.SleuthIcon
+import ui.feice.mochi.basic.MochiToastState
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.shape.MochiRoundedRectangle
 
 /** Which columns a log row draws, and how the timestamp is written. */
 data class LogRowPrefs(
@@ -121,36 +118,18 @@ fun onColorFor(background: Color): Color =
 fun LogRow(
     entry: LogcatEntry,
     onOpenDetail: (LogcatEntry) -> Unit,
+    toast: MochiToastState,
     modifier: Modifier = Modifier,
     highlight: String? = null,
     isCurrentHit: Boolean = false,
     isSelected: Boolean = false,
-    toast: MochiToastState? = null,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
     val clipboard = LocalClipboardManager.current
     val haptic = LocalHapticFeedback.current
     val context = LocalContext.current
-    val scope = rememberCoroutineScope()
     val copiedMessage = stringResource(R.string.copied)
-
-    val scale = LocalLogTextScale.current
-    val prefs = LocalLogRowPrefs.current
-    // Formatting a stamp per recomposition was measurable on hot streams;
-    // the entry is immutable, so only a prefs change can change the text.
-    val dateText = remember(entry, prefs.datePattern) {
-        DateTimePatterns.format(
-            entry.timestampMillis,
-            prefs.datePattern,
-            DateTimePatterns.DATE_PRESET,
-        )
-    }
-    val timeText = remember(entry, prefs.timeFormat, prefs.timePattern) {
-        formatLogTime(entry, prefs.timeFormat, prefs.timePattern)
-    }
-    val levelTint = levelColor(entry.level)
-    val isError = entry.level.priority >= LogLevel.E.priority
 
     fun copyRaw() {
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -162,7 +141,59 @@ fun LogRow(
     val selectLabel = stringResource(R.string.a11y_extend_selection)
     val selecting = onClick != null
 
-    val highlightStyle = highlightStyle(isError)
+    LogRowContent(
+        entry = entry,
+        highlight = highlight,
+        isCurrentHit = isCurrentHit,
+        isSelected = isSelected,
+        modifier = modifier.clip(MaterialTheme.shapes.small)
+            .combinedClickable(
+                onClick = { if (onClick != null) onClick() else onOpenDetail(entry) },
+                onLongClick = {
+                    if (onLongClick != null) onLongClick() else copyRaw()
+                },
+            )
+            .semantics {
+                if (selecting) {
+                    selected = isSelected
+                    onClick(label = selectLabel) { onClick!!.invoke(); true }
+                } else {
+                    onClick(label = detailLabel) { onOpenDetail(entry); true }
+                    customActions = listOf(
+                        CustomAccessibilityAction(copyLabel) { copyRaw(); true },
+                    )
+                }
+            },
+    )
+}
+
+@Composable
+internal fun LogRowContent(
+    entry: LogcatEntry,
+    modifier: Modifier = Modifier,
+    highlight: String? = null,
+    isCurrentHit: Boolean = false,
+    isSelected: Boolean = false,
+    previewApp: String? = null,
+) {
+    val scale = LocalLogTextScale.current
+    val prefs = LocalLogRowPrefs.current
+    // Formatting a stamp per recomposition was measurable on hot streams;
+    // the entry is immutable, so only a prefs change can change the text.
+    val dateText = if (!prefs.showDate) null else remember(entry, prefs.datePattern) {
+        DateTimePatterns.format(
+            entry.timestampMillis,
+            prefs.datePattern,
+            DateTimePatterns.DATE_PRESET,
+        )
+    }
+    val timeText = if (!prefs.showTime) null else remember(entry, prefs.timeFormat, prefs.timePattern) {
+        formatLogTime(entry, prefs.timeFormat, prefs.timePattern)
+    }
+    val levelTint = levelColor(entry.level)
+    val isError = entry.level.priority >= LogLevel.E.priority
+
+    val highlightStyle = highlightStyle()
     val ignoreCase = !prefs.searchCaseSensitive
     // The list shows the abbreviated tag; the detail keeps the full one.
     // Highlight ranges are computed on the same string that is drawn.
@@ -175,171 +206,99 @@ fun LogRow(
     }
 
     val rowBg = when {
-        isSelected -> MaterialTheme.colorScheme.primary.copy(alpha = 0.16f)
+        isSelected -> MaterialTheme.colorScheme.secondaryContainer
         isCurrentHit -> MaterialTheme.colorScheme.tertiaryContainer
-        isError -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.10f)
+        isError -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.35f)
         else -> Color.Transparent
     }
 
-    Row(
+    Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(6.dp))
+            .heightIn(min = 48.dp)
             .background(rowBg)
-            .combinedClickable(
-                onClick = { if (onClick != null) onClick() else onOpenDetail(entry) },
-                onLongClick = {
-                    if (onLongClick != null) onLongClick() else copyRaw()
-                },
-            )
-            .semantics {
-                // TalkBack cannot long-press; expose the same operations as
-                // custom actions and name the tap for what it actually does.
-                if (selecting) {
-                    onClick(label = selectLabel) { onClick!!.invoke(); true }
-                } else {
-                    onClick(label = detailLabel) { onOpenDetail(entry); true }
-                    customActions = listOf(
-                        CustomAccessibilityAction(copyLabel) { copyRaw(); true },
-                    )
-                }
-            }
-            .padding(vertical = 2.dp),
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        verticalArrangement = Arrangement.spacedBy(2.dp, Alignment.CenterVertically),
     ) {
-        // Level color strip — the fastest scanning cue in a dense log list.
-        // Thin, and muted below Warn so verbose/debug noise recedes while
-        // warnings and errors keep full saturation.
-        Box(
-            modifier = Modifier
-                .padding(start = 6.dp, end = 6.dp)
-                .width(2.dp)
-                .height(24.dp)
-                .clip(RoundedCornerShape(1.dp))
-                .background(
-                    levelTint.copy(
-                        alpha = if (entry.level.priority >= LogLevel.W.priority) 1f else 0.55f,
-                    ),
-                )
-                .align(Alignment.CenterVertically),
-        )
-
-        Column(Modifier.weight(1f).padding(end = 8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                val cache = LocalAppIconCache.current
-                val icon = if (entry.remoteEndpoint == null) cache?.iconFor(entry.uid) else null
-                if (icon != null) {
-                    Image(
-                        bitmap = icon,
-                        contentDescription = null,
-                        modifier = Modifier
-                            .padding(end = 4.dp)
-                            .size(13.dp)
-                            .clip(RoundedCornerShape(3.dp)),
-                    )
+        val cache = LocalAppIconCache.current
+        val local = entry.remoteEndpoint == null
+        val icon = if (local && prefs.showPackage && previewApp == null) cache?.iconFor(entry.uid) else null
+        val app = when {
+            !prefs.showPackage -> null
+            previewApp != null -> previewApp
+            local -> cache?.labelFor(entry.uid)
+            else -> entry.remotePackage
+        }
+        val metadata = remember(entry, prefs, dateText, timeText) {
+            buildList {
+                dateText?.let { add(it) }
+                timeText?.let { add(it) }
+                if (prefs.showUid) add(entry.uid?.let { UidNames.wellKnownName(it) ?: it.toString() } ?: "-")
+                when {
+                    prefs.showPid && prefs.showTid -> add("${entry.pid}-${entry.tid}")
+                    prefs.showPid -> add(entry.pid.toString())
+                    prefs.showTid -> add(entry.tid.toString())
                 }
-                if (prefs.showPackage) {
-                    val label = if (entry.remoteEndpoint != null) entry.remotePackage else cache?.labelFor(entry.uid)
-                    label?.let {
-                        Text(
-                            text = label,
-                            style = logMetaStyle(scale),
-                            color = MaterialTheme.colorScheme.outline,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier
-                                .widthIn(max = 96.dp)
-                                .padding(end = 4.dp),
-                        )
-                    }
-                }
-                if (prefs.showDate) {
-                    Text(
-                        text = dateText,
-                        style = logMetaStyle(scale),
-                        color = MaterialTheme.colorScheme.outline,
-                        modifier = Modifier.padding(end = 4.dp),
-                    )
-                }
-                if (prefs.showTime) {
-                    Text(
-                        text = timeText,
-                        style = logMetaStyle(scale),
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
-                if (prefs.showUid) {
-                    val uidLabel = entry.uid?.let { UidNames.wellKnownName(it) ?: it.toString() } ?: "-"
-                    Text(
-                        text = uidLabel,
-                        style = logMetaStyle(scale),
-                        color = MaterialTheme.colorScheme.outline,
-                        modifier = Modifier.padding(start = MetaGap),
-                    )
-                }
-                if (prefs.showPid || prefs.showTid) {
-                    val ids = when {
-                        prefs.showPid && prefs.showTid -> "${entry.pid}-${entry.tid}"
-                        prefs.showPid -> entry.pid.toString()
-                        else -> entry.tid.toString()
-                    }
-                    Text(
-                        text = ids,
-                        style = logMetaStyle(scale),
-                        color = MaterialTheme.colorScheme.outline,
-                        modifier = Modifier.padding(horizontal = MetaGap),
-                    )
-                }
-                if (prefs.showTag && entry.tag.isNotEmpty()) {
-                    Text(
-                        text = tagText,
-                        style = logMetaStyle(scale),
-                        color = levelTint,
-                        fontWeight = FontWeight.Medium,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false),
-                    )
-                }
-                // Decorative affordance only — the row's click action is
-                // already labelled, so the icon must not read as a node.
-                Icon(
-                    Icons.Default.Info,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-                    modifier = Modifier
-                        .padding(start = 4.dp)
-                        .size(13.dp)
-                        .semantics { invisibleToUser() },
+            }.joinToString("  ")
+        }
+        val showTag = prefs.showTag && tagText.isNotEmpty()
+        val metaStyle = logMetaStyle(scale)
+        val inline = scale <= 0.9f && !prefs.showDate && !prefs.showUid && app == null && metadata.length <= 25
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+        ) {
+            if (isSelected) {
+                SleuthIcon(Icons.Default.Check, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            }
+            LevelBadge(entry.level)
+            if (showTag) {
+                BasicText(
+                    text = tagText,
+                    style = metaStyle.copy(color = levelTint, fontWeight = FontWeight.Bold),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f),
                 )
             }
+            if (inline && metadata.isNotEmpty()) {
+                Text(metadata, style = metaStyle, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            if (icon != null) {
+                Image(icon, null, Modifier.size(14.dp).clip(MochiRoundedRectangle(4.dp)))
+            }
+            if (!app.isNullOrBlank()) {
+                Text(
+                    text = app,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = if (showTag) Modifier.weight(1f, fill = false) else Modifier.weight(1f),
+                )
+            }
+        }
+        if (!inline && metadata.isNotEmpty()) {
             Text(
-                text = messageText,
-                style = logMessageStyle(scale),
-                color = if (isError) {
-                    MaterialTheme.colorScheme.onErrorContainer
-                } else {
-                    MaterialTheme.colorScheme.onSurface
-                },
-                // Multi-line entries (e.g. glued fatal blocks) are capped in
-                // the list; the detail sheet always shows the full message.
-                maxLines = if (prefs.logsExpanded) Int.MAX_VALUE else 8,
-                overflow = TextOverflow.Ellipsis,
+                text = metadata,
+                style = metaStyle,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
+        val messageColor = when {
+            isSelected -> MaterialTheme.colorScheme.onSecondaryContainer
+            isCurrentHit -> MaterialTheme.colorScheme.onTertiaryContainer
+            isError -> MaterialTheme.colorScheme.onErrorContainer
+            else -> MaterialTheme.colorScheme.onSurface
+        }
+        BasicText(
+            text = messageText,
+            style = logMessageStyle(scale).copy(color = messageColor),
+            maxLines = if (prefs.logsExpanded) Int.MAX_VALUE else 8,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
-}
-
-/** Fixed gap between meta columns — padding, not space characters, so the
- *  columns line up regardless of the font's space width. */
-private val MetaGap = 6.dp
-
-private fun notifyCopied(
-    toast: MochiToastState?,
-    context: android.content.Context,
-    message: String,
-) {
-    if (toast != null) toast.show(message)
-    else Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
 }
 
 /**
@@ -350,34 +309,32 @@ private fun notifyCopied(
 internal fun copyGuarded(
     text: String,
     clipboard: androidx.compose.ui.platform.ClipboardManager,
-    toast: MochiToastState?,
+    toast: MochiToastState,
     context: android.content.Context,
     copiedMessage: String,
 ) {
     if (ClipboardGuard.fits(text)) {
         clipboard.setText(AnnotatedString(text))
-        notifyCopied(toast, context, copiedMessage)
+        toast.show(copiedMessage)
     } else {
         clipboard.setText(AnnotatedString(text.take(ClipboardGuard.MAX_CLIPBOARD_CHARS)))
-        notifyCopied(
-            toast,
-            context,
-            context.getString(R.string.copy_truncated),
-        )
+        toast.show(context.getString(R.string.copy_truncated))
     }
 }
 
 @Composable
 private fun logMetaStyle(scale: Float) = MaterialTheme.typography.bodySmall.copy(
     fontFamily = FontFamily.Monospace,
-    fontSize = 10.5.sp * scale,
+    letterSpacing = 0.sp,
+    fontSize = 11.sp * scale,
     lineHeight = 13.sp * scale,
 )
 
 @Composable
 internal fun logMessageStyle(scale: Float) = MaterialTheme.typography.bodySmall.copy(
     fontFamily = FontFamily.Monospace,
-    fontSize = 12.sp * scale,
+    letterSpacing = 0.sp,
+    fontSize = 12.5.sp * scale,
     lineHeight = 16.sp * scale,
 )
 
@@ -386,7 +343,7 @@ fun LevelBadge(level: LogLevel) {
     val tint = levelColor(level)
     Box(
         modifier = Modifier
-            .size(16.dp)
+            .sizeIn(minWidth = 16.dp, minHeight = 16.dp)
             .clip(MochiRoundedRectangle(4.dp))
             .background(tint),
         contentAlignment = Alignment.Center,
@@ -394,8 +351,11 @@ fun LevelBadge(level: LogLevel) {
         Text(
             text = level.letter.toString(),
             color = onColorFor(tint),
-            fontSize = 10.sp,
-            fontWeight = FontWeight.Bold,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontSize = 10.sp,
+                lineHeight = 12.sp,
+                fontWeight = FontWeight.Bold,
+            ),
         )
     }
 }
@@ -404,10 +364,10 @@ fun LevelBadge(level: LogLevel) {
  *  it stays legible on both the plain surface and error-tinted rows, in light
  *  and dark. */
 @Composable
-private fun highlightStyle(isError: Boolean) = SpanStyle(
-    background = MaterialTheme.colorScheme.tertiary.copy(
-        alpha = if (isError) 0.5f else 0.35f,
-    ),
+private fun highlightStyle() = SpanStyle(
+    background = MaterialTheme.colorScheme.tertiary,
+    color = MaterialTheme.colorScheme.onTertiary,
+    fontWeight = FontWeight.Bold,
 )
 
 private fun highlighted(

@@ -1,15 +1,10 @@
 package io.github.shiaho777.logsleuth.app.ui.filters
 
-import androidx.compose.foundation.layout.Box
-import ui.feice.mochi.list.MochiListRow
-import ui.feice.mochi.list.MochiListCard
-import ui.feice.mochi.effect.scroll.mochiScrollIndicator
-import ui.feice.mochi.basic.rememberMochiToastState
-import io.github.shiaho777.logsleuth.app.ui.components.sleuthChipColors
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,10 +25,8 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileOpen
 import androidx.compose.material.icons.outlined.Info
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -51,28 +44,34 @@ import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.shiaho777.logsleuth.app.R
-import ui.feice.mochi.basic.MochiDialogAction
-import ui.feice.mochi.basic.MochiDialogActionRole
-import ui.feice.mochi.basic.MochiFloatingActionButton
-import ui.feice.mochi.basic.MochiButtonDefaults
-import ui.feice.mochi.basic.MochiButtonStyle
-import ui.feice.mochi.basic.MochiChip
-import ui.feice.mochi.basic.MochiSwitch
 import io.github.shiaho777.logsleuth.app.core.filter.LogFilter
 import io.github.shiaho777.logsleuth.app.core.logcat.LogLevel
 import io.github.shiaho777.logsleuth.app.ui.components.EmptyState
-import io.github.shiaho777.logsleuth.app.ui.components.SpringAlertDialog
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthIconButton
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthMessageDialog
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthPrimaryButton
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthSwitch
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthToastHost
+import io.github.shiaho777.logsleuth.app.ui.components.sleuthChipColors
+import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentBackButton
+import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentBarIconButton
 import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentTopBar
+import io.github.shiaho777.logsleuth.app.ui.theme.SleuthIcon
 import java.time.LocalDateTime
 import java.time.format.DateTimeFormatter
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentBarIconButton
-import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentBackButton
-import io.github.shiaho777.logsleuth.app.ui.components.SleuthIconButton
-import io.github.shiaho777.logsleuth.app.ui.components.SleuthPrimaryButton
-import io.github.shiaho777.logsleuth.app.ui.components.SleuthToastHost
+import ui.feice.mochi.basic.MochiButtonDefaults
+import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.basic.MochiChip
+import ui.feice.mochi.basic.MochiFloatingActionButton
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.basic.rememberMochiToastState
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.effect.scroll.mochiScrollIndicator
+import ui.feice.mochi.list.MochiListCard
+import ui.feice.mochi.list.MochiListRow
 
 @Composable
 fun FiltersScreen(
@@ -139,13 +138,13 @@ fun FiltersScreen(
                         onClick = { showHelp = true },
                         tooltip = stringResource(R.string.filter_rules_help),
                     ) {
-                        Icon(Icons.Outlined.Info, stringResource(R.string.filter_rules_help), tint = MaterialTheme.colorScheme.onSurface)
+                        SleuthIcon(Icons.Outlined.Info, stringResource(R.string.filter_rules_help), tint = MaterialTheme.colorScheme.onSurface)
                     }
                     InstrumentBarIconButton(
                         onClick = { importLauncher.launch(arrayOf("text/plain", "text/*")) },
                         tooltip = stringResource(R.string.filter_import),
                     ) {
-                        Icon(Icons.Outlined.FileOpen, stringResource(R.string.filter_import), tint = MaterialTheme.colorScheme.onSurface)
+                        SleuthIcon(Icons.Outlined.FileOpen, stringResource(R.string.filter_import), tint = MaterialTheme.colorScheme.onSurface)
                     }
                     InstrumentBarIconButton(
                         onClick = {
@@ -154,7 +153,7 @@ fun FiltersScreen(
                         },
                         tooltip = stringResource(R.string.filter_export),
                     ) {
-                        Icon(Icons.Outlined.FileDownload, stringResource(R.string.filter_export), tint = MaterialTheme.colorScheme.onSurface)
+                        SleuthIcon(Icons.Outlined.FileDownload, stringResource(R.string.filter_export), tint = MaterialTheme.colorScheme.onSurface)
                     }
                 },
             )
@@ -164,7 +163,7 @@ fun FiltersScreen(
                 onClick = addPreset,
                 colors = MochiButtonDefaults.colors(MochiButtonStyle.Filled),
             ) {
-                Icon(Icons.Outlined.Add, stringResource(R.string.filter_add), tint = MaterialTheme.colorScheme.onPrimary)
+                SleuthIcon(Icons.Outlined.Add, stringResource(R.string.filter_add), tint = MaterialTheme.colorScheme.onPrimary)
             }
         },
     ) { padding ->
@@ -175,6 +174,7 @@ fun FiltersScreen(
             }
         } else {
             LazyColumn(
+                flingBehavior = MochiScrollDefaults.flingBehavior(),
                 state = listState,
                 modifier = content.wrapContentSize(Alignment.TopCenter).widthIn(max = 700.dp).fillMaxSize()
                     .mochiScrollIndicator(listState, interactive = false),
@@ -200,20 +200,12 @@ fun FiltersScreen(
         SleuthToastHost(toast)
     }
 
-    if (showHelp) {
-        SpringAlertDialog(
-            onDismissRequest = { showHelp = false },
-            title = stringResource(R.string.filter_rules_help),
-            message = stringResource(R.string.filter_stack_hint),
-            actions = listOf(
-                MochiDialogAction(
-                    label = stringResource(R.string.close),
-                    role = MochiDialogActionRole.Primary,
-                    onClick = { showHelp = false },
-                ),
-            ),
-        )
-    }
+    SleuthMessageDialog(
+        visible = showHelp,
+        title = stringResource(R.string.filter_rules_help),
+        message = stringResource(R.string.filter_stack_hint),
+        onDismiss = { showHelp = false },
+    )
 
     if (showEditor) {
         FilterEditorDialog(
@@ -260,13 +252,13 @@ private fun PresetCard(
                 colors = sleuthChipColors(),
             )
             Spacer(Modifier.weight(1f))
-            MochiSwitch(
+            SleuthSwitch(
                 checked = preset.enabled,
                 onCheckedChange = onEnabled,
                 modifier = Modifier.semantics { contentDescription = switchLabel },
             )
-            SleuthIconButton(onClick = onDelete) {
-                Icon(Icons.Outlined.Delete, stringResource(R.string.delete), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+            SleuthIconButton(onClick = onDelete, tooltip = stringResource(R.string.delete)) {
+                SleuthIcon(Icons.Outlined.Delete, stringResource(R.string.delete), tint = MaterialTheme.colorScheme.error)
             }
         }
     }

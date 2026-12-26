@@ -1,16 +1,12 @@
 package io.github.shiaho777.logsleuth.app.ui.automation
 
-import ui.feice.mochi.basic.MochiSheetHeader
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -28,12 +24,15 @@ import io.github.shiaho777.logsleuth.app.ui.components.RuleField
 import io.github.shiaho777.logsleuth.app.ui.components.RuleIntField
 import io.github.shiaho777.logsleuth.app.ui.components.RuleSection
 import io.github.shiaho777.logsleuth.app.ui.components.RuleToggle
-import io.github.shiaho777.logsleuth.app.ui.components.SpringBottomSheet
-import io.github.shiaho777.logsleuth.app.ui.settings.SettingsLink
 import io.github.shiaho777.logsleuth.app.ui.components.SleuthPrimaryButton
 import io.github.shiaho777.logsleuth.app.ui.components.SleuthTextButton
+import io.github.shiaho777.logsleuth.app.ui.components.SpringBottomSheet
+import io.github.shiaho777.logsleuth.app.ui.components.sleuthScroll
+import io.github.shiaho777.logsleuth.app.ui.settings.SettingsLink
 import ui.feice.mochi.basic.MochiButtonGroup
 import ui.feice.mochi.basic.MochiHorizontalDivider
+import ui.feice.mochi.basic.MochiSheetHeader
+import ui.feice.mochi.basic.Text
 
 @Composable
 internal fun AutomationRuleEditor(
@@ -56,7 +55,7 @@ internal fun AutomationRuleEditor(
         )
         Column(
             Modifier.weight(1f, fill = false).fillMaxWidth().heightIn(max = 560.dp)
-                .verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                .sleuthScroll().padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             RuleField(draft.name, R.string.automation_name, { onChange(draft.copy(name = it)) })

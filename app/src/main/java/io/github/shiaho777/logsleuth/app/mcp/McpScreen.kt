@@ -1,8 +1,5 @@
 package io.github.shiaho777.logsleuth.app.mcp
 
-import ui.feice.mochi.basic.MochiButtonGroup
-import ui.feice.mochi.shape.MochiRoundedRectangle
-import ui.feice.mochi.basic.MochiSurface
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -18,11 +15,11 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.PowerSettingsNew
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -34,16 +31,19 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import io.github.shiaho777.logsleuth.app.R
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthOutlinedButton
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthPrimaryButton
 import io.github.shiaho777.logsleuth.app.ui.settings.SettingsGroup
 import io.github.shiaho777.logsleuth.app.ui.settings.SettingsPanel
 import io.github.shiaho777.logsleuth.app.ui.settings.SettingsScaffold
 import io.github.shiaho777.logsleuth.app.ui.settings.SettingsStatus
 import io.github.shiaho777.logsleuth.app.ui.settings.SettingsStatusTone
 import javax.inject.Inject
+import ui.feice.mochi.basic.MochiButtonGroup
+import ui.feice.mochi.basic.MochiSurface
 import ui.feice.mochi.basic.MochiTaskProgressCard
-import io.github.shiaho777.logsleuth.app.ui.components.SleuthOutlinedButton
-import io.github.shiaho777.logsleuth.app.ui.components.SleuthPrimaryButton
-import androidx.compose.ui.draw.clip
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.shape.MochiRoundedRectangle
 
 @HiltViewModel
 internal class McpViewModel @Inject constructor(
@@ -124,8 +124,8 @@ internal fun McpScreen(onBack: () -> Unit, viewModel: McpViewModel = hiltViewMod
                         ) {
                             Text(
                                 "127.0.0.1:$MCP_PORT",
-                                fontFamily = FontFamily.Monospace,
-                                style = MaterialTheme.typography.bodyMedium,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace),
+                                color = MaterialTheme.colorScheme.onSurface,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                             )
                         }

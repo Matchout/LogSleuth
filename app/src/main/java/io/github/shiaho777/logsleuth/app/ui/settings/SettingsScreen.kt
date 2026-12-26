@@ -4,7 +4,6 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -24,7 +23,6 @@ import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -40,11 +38,15 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.shiaho777.logsleuth.app.R
 import io.github.shiaho777.logsleuth.app.core.logcat.AccessKind
 import io.github.shiaho777.logsleuth.app.ui.guide.tourTarget
-import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentTopBar
-import ui.feice.mochi.basic.MochiSkeleton
-import ui.feice.mochi.list.MochiListDefaults
-import ui.feice.mochi.shape.MochiRoundedRectangle
 import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentBackButton
+import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentTopBar
+import io.github.shiaho777.logsleuth.app.ui.theme.fitsMochiTitle
+import ui.feice.mochi.basic.MochiSkeleton
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.effect.scroll.mochiScrollIndicator
+import ui.feice.mochi.list.MochiListDefaults
+import ui.feice.mochi.navigation.MochiCompactTitleScaffold
+import ui.feice.mochi.shape.MochiRoundedRectangle
 
 internal enum class SettingsPage(
     val path: String,
@@ -82,19 +84,18 @@ internal fun SettingsScreen(
                     icon = SettingsPage.ACCESS.icon,
                     tileColor = MaterialTheme.colorScheme.primary,
                     onClick = { onOpenPage(SettingsPage.ACCESS) },
-                    index = 0, count = 4,
                 )
                 SettingsDivider()
-                SettingsPageLink(SettingsPage.STREAM, onOpenPage, 1, 4)
+                SettingsPageLink(SettingsPage.STREAM, onOpenPage)
                 SettingsDivider()
-                SettingsPageLink(SettingsPage.RECORDING, onOpenPage, 2, 4)
+                SettingsPageLink(SettingsPage.RECORDING, onOpenPage)
                 SettingsDivider()
-                SettingsPageLink(SettingsPage.CRASHES, onOpenPage, 3, 4)
+                SettingsPageLink(SettingsPage.CRASHES, onOpenPage)
             }
         }
         SettingsGroup(R.string.settings_group_integrations) {
             SettingsPanel {
-                SettingsPageLink(SettingsPage.AUTOMATION, onOpenPage, 0, 2)
+                SettingsPageLink(SettingsPage.AUTOMATION, onOpenPage)
                 SettingsDivider()
                 SettingsLink(
                     title = stringResource(R.string.mcp_title),
@@ -102,22 +103,21 @@ internal fun SettingsScreen(
                     icon = Icons.Outlined.SmartToy,
                     tileColor = MaterialTheme.colorScheme.tertiary,
                     onClick = onOpenMcp,
-                    index = 1, count = 2,
                 )
             }
         }
         SettingsGroup(R.string.settings_group_app) {
             SettingsPanel {
-                SettingsPageLink(SettingsPage.PREFERENCES, onOpenPage, 0, 2)
+                SettingsPageLink(SettingsPage.PREFERENCES, onOpenPage)
                 SettingsDivider()
-                SettingsPageLink(SettingsPage.ABOUT, onOpenPage, 1, 2)
+                SettingsPageLink(SettingsPage.ABOUT, onOpenPage)
             }
         }
     }
 }
 
 @Composable
-private fun SettingsPageLink(page: SettingsPage, onOpenPage: (SettingsPage) -> Unit, index: Int, count: Int) {
+private fun SettingsPageLink(page: SettingsPage, onOpenPage: (SettingsPage) -> Unit) {
     val colors = MaterialTheme.colorScheme
     val tileColor = when (page) {
         SettingsPage.ACCESS -> colors.primary
@@ -134,7 +134,6 @@ private fun SettingsPageLink(page: SettingsPage, onOpenPage: (SettingsPage) -> U
         icon = page.icon,
         tileColor = tileColor,
         onClick = { onOpenPage(page) },
-        index = index, count = count,
     )
 }
 
@@ -195,31 +194,31 @@ internal fun SettingsScaffold(
     content: @Composable () -> Unit,
 ) {
     val scroll = rememberScrollState()
-    Scaffold(
-        topBar = {
-            InstrumentTopBar(
-                title = title,
-                navigationIcon = if (onBack != null) ({ InstrumentBackButton(onClick = onBack) }) else null,
-            )
-        },
-    ) { padding ->
+    val body: @Composable () -> Unit = {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .consumeWindowInsets(padding)
-                .then(modifier)
-                .imePadding()
-                .verticalScroll(scroll),
-            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = modifier.widthIn(max = 548.dp).fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
+        ) { content() }
+    }
+    if (fitsMochiTitle(title)) {
+        MochiCompactTitleScaffold(
+            title = title,
+            modifier = Modifier.fillMaxSize().imePadding().mochiScrollIndicator(scroll),
+            scrollState = scroll,
+            navigationIcon = if (onBack != null) ({ InstrumentBackButton(onClick = onBack) }) else null,
+            barHeight = 64.dp,
         ) {
-            Column(
-                modifier = Modifier.widthIn(max = 580.dp).fillMaxWidth()
-                    .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 32.dp),
-                verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
-            ) {
-                content()
-            }
+            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.TopCenter) { body() }
+        }
+    } else {
+        Column(Modifier.fillMaxSize().imePadding()) {
+            SettingsTopBar(title, onBack)
+            Box(
+                Modifier.fillMaxSize().mochiScrollIndicator(scroll)
+                    .verticalScroll(scroll, flingBehavior = MochiScrollDefaults.flingBehavior())
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                contentAlignment = Alignment.TopCenter,
+            ) { body() }
         }
     }
 }

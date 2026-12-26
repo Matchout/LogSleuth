@@ -1,5 +1,6 @@
 package io.github.shiaho777.logsleuth.app.ui.components
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
@@ -8,10 +9,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import io.github.shiaho777.logsleuth.app.ui.theme.SleuthMotion
 import ui.feice.mochi.basic.MochiSearchBar
 
 @Composable
@@ -57,7 +62,19 @@ internal fun SearchField(
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .semantics { contentDescription = label },
         placeholder = label,
+        height = 48.dp,
         onSearch = { _: String -> onSubmit?.invoke() },
         onCancel = onCancel ?: {},
     )
+}
+
+@Composable
+internal fun SearchBarTransition(searching: Boolean, content: @Composable (Boolean) -> Unit) {
+    val distance = with(LocalDensity.current) { 16.dp.roundToPx() }
+    val offset = if (LocalLayoutDirection.current == LayoutDirection.Ltr) distance else -distance
+    AnimatedContent(
+        targetState = searching,
+        transitionSpec = { SleuthMotion.swap(if (targetState) offset else -offset) },
+        label = "searchBar",
+    ) { active -> content(active) }
 }

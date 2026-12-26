@@ -18,6 +18,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 
 /**
@@ -99,6 +101,9 @@ class BubbleService : Service() {
             runCatching { wm.updateViewLayout(view, lp) }
         }
 
+        scope.launch {
+            settingsRepository.settings.map { it.theme }.distinctUntilChanged().collect(view::setThemeMode)
+        }
         scope.launch {
             recordingManager.state.collect { state ->
                 view.setRecording(state.isRecording)

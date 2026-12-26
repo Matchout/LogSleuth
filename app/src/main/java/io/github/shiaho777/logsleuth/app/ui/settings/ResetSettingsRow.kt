@@ -9,9 +9,11 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.res.stringResource
 import io.github.shiaho777.logsleuth.app.R
+import io.github.shiaho777.logsleuth.app.ui.components.sleuthDialogColors
+import kotlinx.collections.immutable.persistentListOf
+import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
 import ui.feice.mochi.basic.MochiDialogActionRole
-import io.github.shiaho777.logsleuth.app.ui.components.SpringAlertDialog
 
 @Composable
 internal fun ResetSettingsRow(onReset: () -> Unit) {
@@ -24,26 +26,19 @@ internal fun ResetSettingsRow(onReset: () -> Unit) {
         onClick = { confirm = true },
     )
 
-    if (confirm) {
-        SpringAlertDialog(
-            onDismissRequest = { confirm = false },
-            title = stringResource(R.string.settings_reset),
-            message = stringResource(R.string.settings_reset_confirm),
-            actions = listOf(
-                MochiDialogAction(
-                    label = stringResource(R.string.cancel),
-                    role = MochiDialogActionRole.Cancel,
-                    onClick = { confirm = false },
-                ),
-                MochiDialogAction(
-                    label = stringResource(R.string.settings_reset_action),
-                    role = MochiDialogActionRole.Destructive,
-                    onClick = {
-                        confirm = false
-                        onReset()
-                    },
-                ),
+    MochiDialog(
+        visible = confirm,
+        onDismissRequest = { confirm = false },
+        title = stringResource(R.string.settings_reset),
+        message = stringResource(R.string.settings_reset_confirm),
+        colors = sleuthDialogColors(),
+        actions = persistentListOf(
+            MochiDialogAction(stringResource(R.string.cancel), role = MochiDialogActionRole.Cancel),
+            MochiDialogAction(
+                label = stringResource(R.string.settings_reset_action),
+                role = MochiDialogActionRole.Destructive,
+                onClick = onReset,
             ),
-        )
-    }
+        ),
+    )
 }

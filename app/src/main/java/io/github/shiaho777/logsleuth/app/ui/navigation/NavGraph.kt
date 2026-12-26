@@ -4,7 +4,8 @@ import android.net.Uri
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
-import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
@@ -16,20 +17,25 @@ import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.automirrored.outlined.Article
-import androidx.compose.material.icons.outlined.BugReport
-import androidx.compose.material.icons.outlined.Flag
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Settings
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalDensity
@@ -64,6 +70,8 @@ import io.github.shiaho777.logsleuth.app.ui.setup.SetupScreen
 import io.github.shiaho777.logsleuth.app.ui.setup.WelcomeScreen
 import io.github.shiaho777.logsleuth.app.ui.stream.StreamScreen
 import io.github.shiaho777.logsleuth.app.ui.theme.SleuthMotion
+import ui.feice.mochi.theme.MochiDefaults
+import ui.feice.mochi.theme.MochiWidthClass
 
 object Routes {
     const val WELCOME = "welcome"
@@ -126,7 +134,9 @@ fun LogSleuthNavHost(
     startDestination: String,
 ) {
     val backStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = backStackEntry?.destination?.route
+    var restoredRoute by rememberSaveable { mutableStateOf(startDestination) }
+    val route = backStackEntry?.destination?.route ?: restoredRoute
+    if (route != restoredRoute) SideEffect { restoredRoute = route }
     val layoutSign = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
     val tabTravel = with(LocalDensity.current) { 48.dp.roundToPx() } * layoutSign
     val pageTravel = with(LocalDensity.current) { 32.dp.roundToPx() } * layoutSign
@@ -137,11 +147,12 @@ fun LogSleuthNavHost(
     val tour = remember { TourController() }
 
     CompositionLocalProvider(LocalTourController provides tour) {
-        BoxWithConstraints(Modifier.fillMaxSize()) {
-            val useRail = maxWidth >= 840.dp && currentRoute in topLevelOrder
-            Row(Modifier.fillMaxSize()) {
+        Box(Modifier.fillMaxSize()) {
+            val useRail = MochiDefaults.widthClass() != MochiWidthClass.Compact
+            val selectTab: (TopLevelDestination) -> Unit = { navController.openTab(it.route) }
+            Row(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)) {
                 if (useRail) {
-                    InstrumentRail(topLevelDestinations, currentRoute, onSelect = { navController.openTab(it.route) })
+                    InstrumentNavigation(topLevelDestinations, route, rail = true, onSelect = selectTab)
                 }
                 Scaffold(
                     modifier = Modifier.weight(1f),
@@ -154,9 +165,7 @@ fun LogSleuthNavHost(
                     ),
                     bottomBar = {
                         if (!useRail) {
-                            InstrumentNavigation(topLevelDestinations, currentRoute ?: startDestination) { destination ->
-                                navController.openTab(destination.route)
-                            }
+                            InstrumentNavigation(topLevelDestinations, route, rail = false, onSelect = selectTab)
                         }
                     },
                 ) { padding ->

@@ -1,15 +1,14 @@
 package io.github.shiaho777.logsleuth.app.ui.report
 
-import ui.feice.mochi.basic.rememberMochiToastState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import io.github.shiaho777.logsleuth.app.ui.components.sleuthSegmentedColors
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -26,9 +25,9 @@ import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.ChevronLeft
@@ -37,32 +36,38 @@ import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.progressBarRangeInfo
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
@@ -71,41 +76,45 @@ import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.shiaho777.logsleuth.app.R
-import ui.feice.mochi.shape.MochiRoundedRectangle
 import io.github.shiaho777.logsleuth.app.core.apps.AppChoice
 import io.github.shiaho777.logsleuth.app.core.export.SessionExporter
 import io.github.shiaho777.logsleuth.app.ui.components.LocalAppIconCache
 import io.github.shiaho777.logsleuth.app.ui.components.SearchField
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthOutlinedButton
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthPrimaryButton
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthTextButton
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthToastHost
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthTonalButton
+import io.github.shiaho777.logsleuth.app.ui.components.sleuthScroll
 import io.github.shiaho777.logsleuth.app.ui.guide.LocalTourController
 import io.github.shiaho777.logsleuth.app.ui.guide.tourTarget
 import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentPanel
 import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentTopBar
 import io.github.shiaho777.logsleuth.app.ui.theme.SleuthGraphic
+import io.github.shiaho777.logsleuth.app.ui.theme.SleuthIcon
 import io.github.shiaho777.logsleuth.app.ui.theme.SleuthMotion
+import io.github.shiaho777.logsleuth.app.ui.theme.sleuthCardColor
 import kotlinx.coroutines.launch
 import ui.feice.mochi.basic.MochiAvatarButton
 import ui.feice.mochi.basic.MochiButtonDefaults
+import ui.feice.mochi.basic.MochiButtonGroup
 import ui.feice.mochi.basic.MochiEmptyState
 import ui.feice.mochi.basic.MochiEmptyStateDefaults
 import ui.feice.mochi.basic.MochiNotificationHost
-import ui.feice.mochi.basic.rememberMochiNotificationState
+import ui.feice.mochi.basic.MochiProgressBar
 import ui.feice.mochi.basic.MochiSkeleton
+import ui.feice.mochi.basic.MochiSurface
 import ui.feice.mochi.basic.MochiTaskProgressCard
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.basic.rememberMochiNotificationState
+import ui.feice.mochi.basic.rememberMochiToastState
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.effect.scroll.mochiScrollIndicator
 import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.list.MochiListIconTile
 import ui.feice.mochi.list.MochiListLeadingStyle
 import ui.feice.mochi.list.MochiListRow
-import io.github.shiaho777.logsleuth.app.ui.theme.sleuthCardColor
-import io.github.shiaho777.logsleuth.app.ui.components.SleuthOutlinedButton
-import io.github.shiaho777.logsleuth.app.ui.components.SleuthPrimaryButton
-import io.github.shiaho777.logsleuth.app.ui.components.SleuthTextButton
-import io.github.shiaho777.logsleuth.app.ui.components.SleuthToastHost
-import ui.feice.mochi.basic.MochiSegmentedControl
-import ui.feice.mochi.basic.MochiSegmentedDefaults
-import ui.feice.mochi.basic.MochiButtonGroup
-import kotlinx.collections.immutable.toPersistentList
-import io.github.shiaho777.logsleuth.app.ui.components.SleuthTonalButton
-import androidx.compose.material.icons.outlined.Info
+import ui.feice.mochi.shape.MochiRoundedRectangle
 
 /**
  * Guided 3-step bug-report flow: pick app → reproduce while recording →
@@ -184,114 +193,145 @@ fun ReportScreen(
     }
 
     Box(Modifier.fillMaxSize()) {
-    Scaffold(
-        topBar = {
-            InstrumentTopBar(title = stringResource(R.string.nav_report))
-        },
-    ) { padding ->
-        Column(
-            Modifier
-                .fillMaxSize()
-                .padding(padding)
-                .consumeWindowInsets(padding)
-                .imePadding()
-                .tourTarget("reportContent")
-                .wrapContentSize(Alignment.TopCenter)
-                .widthIn(max = 720.dp)
-                .fillMaxSize()
-                .padding(horizontal = 16.dp),
-        ) {
-            StepHeader(step = ui.step)
-            val direction = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
-            val travel = with(LocalDensity.current) { 24.dp.roundToPx() } * direction
-            AnimatedContent(
-                targetState = ui,
-                modifier = Modifier.weight(1f),
-                transitionSpec = { SleuthMotion.swap(if (targetState.step > initialState.step) travel else -travel) },
-                contentKey = { it.step },
-                label = "reportStep",
-            ) { page ->
+        Scaffold(
+            topBar = {
+                InstrumentTopBar(title = stringResource(R.string.nav_report))
+            },
+        ) { padding ->
+            BoxWithConstraints(
+                Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+                    .consumeWindowInsets(padding)
+                    .imePadding()
+                    .tourTarget("reportContent")
+                    .wrapContentSize(Alignment.TopCenter)
+                    .widthIn(max = 720.dp)
+                    .fillMaxSize()
+                    .padding(horizontal = 16.dp),
+            ) {
+                val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+                val compact = maxHeight < 420.dp * scale
+                val inlineSteps = maxWidth >= 560.dp * scale
                 Column(Modifier.fillMaxSize()) {
-                    when (page.step) {
-                        1 -> StepPickApp(
-                            ui = page,
-                            onSelect = viewModel::selectApp,
-                            onNext = viewModel::nextStep,
-                            onOpenSetup = onOpenSetup,
-                        )
+                    if (!compact && !(inlineSteps && ui.step == 1)) StepHeader(step = ui.step, modifier = Modifier.padding(bottom = 16.dp))
+                    val direction = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
+                    val travel = with(LocalDensity.current) { 24.dp.roundToPx() } * direction
+                    AnimatedContent(
+                        targetState = ui,
+                        modifier = Modifier.weight(1f),
+                        transitionSpec = { SleuthMotion.swap(if (targetState.step > initialState.step) travel else -travel) },
+                        contentKey = { it.step },
+                        label = "reportStep",
+                    ) { page ->
+                        Column(Modifier.fillMaxSize()) {
+                            when (page.step) {
+                                1 -> StepPickApp(
+                                    ui = page,
+                                    compact = compact,
+                                    inlineSteps = inlineSteps,
+                                    onSelect = viewModel::selectApp,
+                                    onNext = viewModel::nextStep,
+                                    onOpenSetup = onOpenSetup,
+                                )
 
-                        2 -> StepReproduce(
-                            ui = page,
-                            onBack = viewModel::prevStep,
-                            onStart = viewModel::startRecording,
-                            onStopShare = viewModel::stopRecording,
-                            onOpenSetup = onOpenSetup,
-                            onOpenStream = onOpenStream,
-                            onOpenTarget = {
-                                if (!viewModel.openTarget()) scope.launch { toast.show(launchFailedMsg) }
-                            },
-                        )
+                                2 -> StepReproduce(
+                                    ui = page,
+                                    onBack = viewModel::prevStep,
+                                    onStart = viewModel::startRecording,
+                                    onStopShare = viewModel::stopRecording,
+                                    onOpenSetup = onOpenSetup,
+                                    onOpenStream = onOpenStream,
+                                    onOpenTarget = {
+                                        if (!viewModel.openTarget()) scope.launch { toast.show(launchFailedMsg) }
+                                    },
+                                )
 
-                        else -> page.finishedSession?.let { session ->
-                            StepShare(
-                                lineCount = session.lineCount,
-                                crashApp = page.crashCaught,
-                                exporting = page.exporting,
-                                onPreview = { onPreviewSession(session.id) },
-                                onShare = { format ->
-                                    viewModel.share(format) { result ->
-                                        result.onFailure { scope.launch { toast.show(shareFailedMsg) } }
-                                    }
-                                },
-                                onKeep = {
-                                    viewModel.finishReport()
-                                    onOpenSessions()
-                                },
-                            )
+                                else -> page.finishedSession?.let { session ->
+                                    StepShare(
+                                        lineCount = session.lineCount,
+                                        crashApp = page.crashCaught,
+                                        exporting = page.exporting,
+                                        onPreview = { onPreviewSession(session.id) },
+                                        onShare = { format ->
+                                            viewModel.share(format) { result ->
+                                                result.onFailure { scope.launch { toast.show(shareFailedMsg) } }
+                                            }
+                                        },
+                                        onKeep = {
+                                            viewModel.finishReport()
+                                            onOpenSessions()
+                                        },
+                                    )
+                                }
+                            }
                         }
                     }
                 }
             }
         }
-    }
         SleuthToastHost(toast)
         MochiNotificationHost(notification)
     }
 }
 
 @Composable
-private fun StepHeader(step: Int) {
+private fun StepHeader(step: Int, modifier: Modifier = Modifier) {
     val description = stringResource(R.string.step_counter, step)
     val labels = listOf(
         stringResource(R.string.report_phase_app),
         stringResource(R.string.report_phase_record),
         stringResource(R.string.report_phase_report),
     )
-    Box(
-        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp)
-            .semantics(mergeDescendants = true) {
-                contentDescription = description
+    val colors = MaterialTheme.colorScheme
+    Column(
+        modifier = modifier.fillMaxWidth()
+            .clearAndSetSemantics {
+                contentDescription = "$description, ${labels[step - 1]}"
                 progressBarRangeInfo = ProgressBarRangeInfo(step.toFloat(), 0f..3f, 2)
             },
     ) {
-        MochiSegmentedControl(
-            selectedIndex = (step - 1).coerceIn(0, labels.lastIndex),
-            onSelect = {},
-            items = labels.toPersistentList(),
-            modifier = Modifier.fillMaxWidth(),
-            colors = sleuthSegmentedColors(),
-            behavior = MochiSegmentedDefaults.behavior(height = 40.dp, segmentPadding = 8.dp, pressScale = 1f, gel = 0f),
-        )
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            labels.forEachIndexed { index, label ->
+                val current = index + 1 == step
+                val tint by animateColorAsState(
+                    if (current) colors.primary else colors.onSurfaceVariant,
+                    SleuthMotion.fastEffectsSpec(),
+                    label = "stepLabel",
+                )
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        label,
+                        modifier = Modifier.fillMaxWidth(),
+                        color = tint,
+                        style = MaterialTheme.typography.labelLarge.copy(
+                            textAlign = TextAlign.Center,
+                            fontWeight = if (current) FontWeight.Bold else FontWeight.Normal,
+                        ),
+                    )
+                    MochiProgressBar(
+                        progress = if (index < step) 1f else 0f,
+                        modifier = Modifier.fillMaxWidth(),
+                        height = 5.dp,
+                        color = colors.primary,
+                        trackColor = colors.outlineVariant,
+                    )
+                }
+            }
+        }
     }
 }
 
 @Composable
 private fun androidx.compose.foundation.layout.ColumnScope.StepPickApp(
     ui: ReportUiState,
+    compact: Boolean,
+    inlineSteps: Boolean,
     onSelect: (AppChoice) -> Unit,
     onNext: () -> Unit,
     onOpenSetup: () -> Unit,
 ) {
+    val keyboard = LocalSoftwareKeyboardController.current
     var query by rememberSaveable { mutableStateOf("") }
     val filtered = remember(ui.apps, query) {
         val term = query.trim()
@@ -299,20 +339,31 @@ private fun androidx.compose.foundation.layout.ColumnScope.StepPickApp(
         else ui.apps.filter { it.label.contains(term, true) || it.packageName.contains(term, true) }
     }
 
-    Text(
-        stringResource(R.string.report_step1_title),
-        style = MaterialTheme.typography.titleMedium,
-    )
-    Spacer(Modifier.height(12.dp))
-    SearchField(
-        query = query,
-        onQueryChange = { query = it },
-        label = stringResource(R.string.report_search_apps),
-    )
+    if (!compact) {
+        Text(stringResource(R.string.report_step1_title), style = MaterialTheme.typography.titleMedium)
+        Spacer(Modifier.height(12.dp))
+    }
+    val listState = rememberLazyListState()
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (inlineSteps) StepHeader(step = ui.step, modifier = Modifier.weight(1f))
+        SearchField(
+            modifier = Modifier.weight(1f),
+            query = query,
+            onQueryChange = { query = it; listState.requestScrollToItem(0) },
+            label = stringResource(R.string.report_search_apps),
+        )
+    }
     LazyColumn(
-        modifier = Modifier.weight(1f).padding(top = 8.dp),
+        flingBehavior = MochiScrollDefaults.flingBehavior(),
+        state = listState,
+        modifier = Modifier.weight(1f).padding(top = 8.dp).mochiScrollIndicator(listState),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
+        if (compact && !inlineSteps) item { StepHeader(step = ui.step) }
         if (!ui.hasAccess) {
             item {
                 ReportNotice(
@@ -355,26 +406,35 @@ private fun androidx.compose.foundation.layout.ColumnScope.StepPickApp(
         items(filtered.size, key = { filtered[it].packageName }) { i ->
             val app = filtered[i]
             val selected = app.packageName == ui.selectedApp?.packageName
+            val background by animateColorAsState(
+                if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.12f).compositeOver(sleuthCardColor()) else sleuthCardColor(),
+                SleuthMotion.fastEffectsSpec(),
+                label = "appSelection",
+            )
             MochiListRow(
                 title = app.label,
                 subtitle = app.packageName,
-                onClick = { onSelect(app) },
+                onClick = {
+                    keyboard?.hide()
+                    onSelect(app)
+                },
                 leading = { ReportAppIcon(app, local = ui.sourceEndpoint == null, size = 34.dp) },
                 leadingStyle = MochiListLeadingStyle.Tile,
                 leadingSize = 34.dp,
                 checked = selected,
                 selected = selected,
-                modifier = Modifier.fillMaxWidth().clip(MochiRoundedRectangle(22.dp)).background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f) else sleuthCardColor()).animateItem(),
+                modifier = Modifier.fillMaxWidth().clip(MochiRoundedRectangle(22.dp)).background(background).animateItem(),
                 colors = MochiListDefaults.colors(
-                    container = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f) else sleuthCardColor(),
+                    container = background,
                 ),
             )
         }
     }
+    if (compact && ui.selectedApp == null) return
     Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.End) {
         SleuthPrimaryButton(onClick = onNext, enabled = ui.selectedApp != null && !ui.appsLoading) {
             Text(stringResource(R.string.report_next))
-            Icon(Icons.Default.ChevronRight, contentDescription = null)
+            SleuthIcon(Icons.Default.ChevronRight, contentDescription = null)
         }
     }
 }
@@ -389,7 +449,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.StepReproduce(
     onOpenStream: () -> Unit,
     onOpenTarget: () -> Unit,
 ) {
-    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+    Column(Modifier.weight(1f).sleuthScroll()) {
         Text(
             stringResource(R.string.report_step2_title),
             style = MaterialTheme.typography.titleMedium,
@@ -452,7 +512,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.StepReproduce(
                 Spacer(Modifier.height(10.dp))
             }
             SleuthPrimaryButton(onClick = onStopShare, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Default.Stop, contentDescription = null)
+                SleuthIcon(Icons.Default.Stop, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.report_stop_share))
             }
@@ -471,7 +531,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.StepReproduce(
         )
 
         else -> SleuthPrimaryButton(onClick = onStart, enabled = !ui.appsLoading, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Default.FiberManualRecord, contentDescription = null)
+            SleuthIcon(Icons.Default.FiberManualRecord, contentDescription = null)
             Spacer(Modifier.width(6.dp))
             Text(stringResource(R.string.report_start_recording))
         }
@@ -481,7 +541,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.StepReproduce(
         enabled = !ui.isStarting && !ui.isRecording && !ui.isFinishing,
         modifier = Modifier.align(Alignment.CenterHorizontally),
     ) {
-        Icon(Icons.Default.ChevronLeft, contentDescription = null)
+        SleuthIcon(Icons.Default.ChevronLeft, contentDescription = null)
         Text(stringResource(R.string.report_back))
     }
     Spacer(Modifier.height(16.dp))
@@ -497,7 +557,7 @@ private fun StepShare(
     onKeep: () -> Unit,
 ) {
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(vertical = 12.dp),
+        modifier = Modifier.fillMaxSize().sleuthScroll().padding(vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
         InstrumentPanel(Modifier.fillMaxWidth()) {
@@ -524,7 +584,7 @@ private fun StepShare(
             onClick = onPreview,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         ) {
-            Icon(Icons.Outlined.Description, contentDescription = null)
+            SleuthIcon(Icons.Outlined.Description, contentDescription = null)
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.report_preview))
         }
@@ -555,7 +615,7 @@ private fun StepShare(
             )
         }
         SleuthTextButton(onClick = onKeep, enabled = !exporting, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-            Icon(Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
+            SleuthIcon(Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text(stringResource(R.string.report_keep))
         }
@@ -570,7 +630,7 @@ private fun ReportCrashLabel(app: String, modifier: Modifier = Modifier) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Icon(
+        SleuthIcon(
             Icons.Default.BugReport,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.error,
@@ -586,17 +646,30 @@ private fun ReportCrashLabel(app: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun ReportNotice(text: String, action: String, onAction: () -> Unit) {
-    InstrumentPanel(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+    val colors = MaterialTheme.colorScheme
+    MochiSurface(
+        onClick = onAction,
+        modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+        color = colors.secondaryContainer,
+        contentColor = colors.onSecondaryContainer,
+        shape = MaterialTheme.shapes.large,
+    ) {
         Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Icon(Icons.Outlined.Info, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-            Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-            SleuthTextButton(onClick = onAction, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
-                Text(action, maxLines = 1)
+            SleuthIcon(Icons.Outlined.Info, null, Modifier.size(22.dp), tint = colors.onSecondaryContainer)
+            FlowRow(
+                modifier = Modifier.weight(1f),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(text, style = MaterialTheme.typography.bodyMedium, color = colors.onSecondaryContainer)
+                Text(action, style = MaterialTheme.typography.labelLarge, color = colors.onSecondaryContainer)
             }
+            SleuthIcon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = colors.onSecondaryContainer)
         }
     }
 }
@@ -625,7 +698,7 @@ private fun RecentAppRow(
                 )
             }
         }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyRow(flingBehavior = MochiScrollDefaults.flingBehavior(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(apps, key = { it.packageName }) { app ->
                 val selected = app == selectedApp
                 val colors = MaterialTheme.colorScheme
@@ -655,7 +728,7 @@ private fun ReportAppAvatar(app: AppChoice, local: Boolean) {
     if (bitmap != null) {
         Image(bitmap, contentDescription = null, modifier = Modifier.size(40.dp))
     } else if (local) {
-        Icon(
+        SleuthIcon(
             Icons.Default.Apps,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
@@ -685,7 +758,7 @@ private fun ReportAppIcon(app: AppChoice, local: Boolean, size: Dp = 32.dp) {
             size = size,
             cornerRadius = size * 0.2237f,
         ) {
-            Icon(
+            SleuthIcon(
                 Icons.Default.Apps,
                 contentDescription = null,
                 tint = MaterialTheme.colorScheme.primary,

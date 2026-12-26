@@ -1,161 +1,171 @@
 package io.github.shiaho777.logsleuth.app.ui.navigation
 
-import ui.feice.mochi.basic.MochiSurface
-import ui.feice.mochi.basic.MochiTabItem
-import ui.feice.mochi.navigation.MochiNavigationRail
-import ui.feice.mochi.navigation.MochiNavigationRailDefaults
-import ui.feice.mochi.navigation.MochiNavigationRailStyle
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.ui.graphics.Color
-import androidx.compose.foundation.layout.Column
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
-import androidx.compose.material3.TabRowDefaults
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.shiaho777.logsleuth.app.ui.guide.tourTarget
-import io.github.shiaho777.logsleuth.app.ui.theme.SleuthMark
-import io.github.shiaho777.logsleuth.app.ui.theme.sleuthGroupBackground
 import io.github.shiaho777.logsleuth.app.ui.theme.SleuthMotion
-import ui.feice.mochi.basic.MochiHorizontalDivider
+import kotlinx.collections.immutable.ImmutableList
 import kotlinx.collections.immutable.toImmutableList
-import androidx.compose.foundation.layout.width
+import ui.feice.mochi.basic.MochiTabBar
+import ui.feice.mochi.basic.MochiTabBarDefaults
+import ui.feice.mochi.basic.MochiTabItem
+import ui.feice.mochi.navigation.MochiNavigationRail
+import ui.feice.mochi.navigation.MochiNavigationRailDefaults
+import ui.feice.mochi.theme.MochiDefaults
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.utils.MochiHapticProfile
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun InstrumentNavigation(
     destinations: List<TopLevelDestination>,
-    currentRoute: String?,
+    currentRoute: String,
+    rail: Boolean,
     onSelect: (TopLevelDestination) -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    val haptic = LocalHapticFeedback.current
     val selectedIndex = destinations.indexOfFirst { it.route == currentRoute }
-    var lastSelectedIndex by rememberSaveable { mutableIntStateOf(0) }
+    var lastSelectedIndex by remember { mutableIntStateOf(0) }
     if (selectedIndex >= 0) SideEffect { lastSelectedIndex = selectedIndex }
     val indicatorIndex = if (selectedIndex >= 0) selectedIndex else lastSelectedIndex
+    val visible = selectedIndex >= 0 && (rail || !WindowInsets.isImeVisible)
     AnimatedVisibility(
-        visible = destinations.any { it.route == currentRoute },
-        enter = SleuthMotion.expand(Alignment.Bottom),
-        exit = SleuthMotion.collapse(Alignment.Bottom),
+        visible = visible,
+        enter = if (rail) SleuthMotion.expandRail() else SleuthMotion.expand(Alignment.Bottom),
+        exit = if (rail) SleuthMotion.collapseRail() else SleuthMotion.collapse(Alignment.Bottom),
     ) {
-        Box(
-            Modifier.fillMaxWidth().background(sleuthGroupBackground())
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
-                .padding(horizontal = 8.dp, vertical = 4.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            PrimaryTabRow(
-                selectedTabIndex = indicatorIndex,
-                modifier = Modifier.widthIn(max = 640.dp).fillMaxWidth().tourTarget("navBar"),
-                containerColor = sleuthGroupBackground(),
-                contentColor = colors.primary,
-                indicator = {
-                    TabRowDefaults.PrimaryIndicator(
-                        modifier = Modifier.tabIndicatorOffset(indicatorIndex),
-                        width = 24.dp,
-                        height = 3.dp,
-                    )
-                },
-                divider = { MochiHorizontalDivider(color = colors.outlineVariant.copy(alpha = 0.45f)) },
-            ) {
-                destinations.forEach { destination ->
-                    val selected = destination.route == currentRoute
-                    Tab(
-                        selected = selected,
-                        onClick = {
-                            if (!selected) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            onSelect(destination)
-                        },
-                        modifier = Modifier.heightIn(min = 64.dp),
-                        selectedContentColor = colors.primary,
-                        unselectedContentColor = colors.onSurfaceVariant,
-                    ) {
-                        Icon(if (selected) destination.icon else destination.unselectedIcon, null, Modifier.size(24.dp))
-                        Spacer(Modifier.height(6.dp))
-                        Text(
-                            stringResource(destination.labelRes),
-                            style = MaterialTheme.typography.labelMedium,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
+        val items = tabItems(destinations)
+        val select: (Int) -> Unit = { index -> destinations.getOrNull(index)?.let(onSelect) }
+        if (rail) {
+            InstrumentRail(items, indicatorIndex, visible, select)
+        } else {
+            InstrumentTabBar(items, indicatorIndex, visible, select)
         }
     }
 }
 
 @Composable
-internal fun InstrumentRail(
-    destinations: List<TopLevelDestination>,
-    currentRoute: String?,
-    onSelect: (TopLevelDestination) -> Unit,
+private fun InstrumentTabBar(
+    items: ImmutableList<MochiTabItem>,
+    selectedIndex: Int,
+    enabled: Boolean,
+    onSelect: (Int) -> Unit,
 ) {
     val colors = MaterialTheme.colorScheme
-    val items = destinations.map { destination ->
+    BoxWithConstraints(
+        Modifier.windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom))
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+    ) {
+        val style = MochiTheme.textStyles.footnote.copy(fontWeight = FontWeight.SemiBold)
+        val available = maxWidth - 8.dp
+        val standard = MochiTabBarDefaults.behavior(hapticProfile = MochiHapticProfile.Rich)
+        val labelWidth = widestLabel(items, style.copy(fontSize = 10.sp)) + 6.dp
+        val behavior = if (labelWidth <= minOf(standard.itemWidth, available / items.size)) {
+            standard
+        } else {
+            val inlineWidth = widestLabel(items, style.copy(fontSize = 13.sp)) + 6.dp
+            MochiTabBarDefaults.iconOnlyBehavior(
+                selectedLabelOnly = available - inlineWidth >= 48.dp * items.size,
+                hapticProfile = MochiHapticProfile.Rich,
+            )
+        }
+        MochiTabBar(
+            selectedIndex = selectedIndex,
+            onSelect = onSelect,
+            items = items,
+            modifier = Modifier.tourTarget("navBar"),
+            enabled = enabled,
+            colors = MochiTabBarDefaults.colors(
+                indicator = colors.secondaryContainer,
+                selectedContent = colors.onSecondaryContainer,
+                content = colors.onSurfaceVariant,
+            ),
+            behavior = behavior,
+            windowInsets = WindowInsets(0, 0, 0, 0),
+            material = null,
+            backdrop = null,
+        )
+    }
+}
+
+@Composable
+private fun widestLabel(items: ImmutableList<MochiTabItem>, style: TextStyle): Dp {
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    return remember(items, style, measurer, density) {
+        with(density) {
+            items.maxOf { measurer.measure(it.label, style, softWrap = false).size.width }.toDp()
+        }
+    }
+}
+
+@Composable
+private fun tabItems(destinations: List<TopLevelDestination>): ImmutableList<MochiTabItem> =
+    destinations.map { destination ->
         MochiTabItem(
             label = stringResource(destination.labelRes),
             icon = destination.unselectedIcon,
             selectedIcon = destination.icon,
         )
     }.toImmutableList()
-    val selectedIndex = destinations.indexOfFirst { it.route == currentRoute }.coerceAtLeast(0)
-    MochiSurface(
-        modifier = Modifier.width(MochiNavigationRailDefaults.Width).fillMaxHeight().tourTarget("navBar"),
-        shape = RectangleShape,
-        color = sleuthGroupBackground(),
-        contentColor = colors.onSurface,
-    ) {
-        Column(
-            modifier = Modifier.fillMaxHeight()
-                .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical)),
-            horizontalAlignment = Alignment.CenterHorizontally,
-        ) {
-            SleuthMark(Modifier.padding(top = 12.dp, bottom = 4.dp))
-            MochiNavigationRail(
-                items = items,
-                selectedIndex = selectedIndex,
-                onSelect = { index -> destinations.getOrNull(index)?.let(onSelect) },
-                preset = MochiNavigationRailDefaults.TilePreset,
-                modifier = Modifier.weight(1f),
-                colors = MochiNavigationRailDefaults.colors(
-                    solidSelected = true,
-                    style = MochiNavigationRailStyle.Docked,
-                    container = Color.Transparent,
-                ),
-            )
-        }
+
+@Composable
+private fun InstrumentRail(
+    items: ImmutableList<MochiTabItem>,
+    selectedIndex: Int,
+    enabled: Boolean,
+    onSelect: (Int) -> Unit,
+) {
+    val preset = MochiNavigationRailDefaults.FloatingPreset
+    val colors = MaterialTheme.colorScheme
+    val palette = MochiTabBarDefaults.colors()
+    val compactHeight = MochiDefaults.isCompactHeight()
+    val behavior = if (compactHeight) {
+        MochiTabBarDefaults.iconOnlyBehavior(hapticProfile = MochiHapticProfile.Rich)
+    } else {
+        preset.behavior.copy(hapticProfile = MochiHapticProfile.Rich)
     }
+    val labelWidth = if (compactHeight) 0.dp else widestLabel(items, MochiTheme.textStyles.labelMedium)
+    val width = maxOf(MochiNavigationRailDefaults.Width, labelWidth + MochiNavigationRailDefaults.Padding * 2 + 12.dp)
+    MochiNavigationRail(
+        items = items,
+        selectedIndex = selectedIndex,
+        onSelect = onSelect,
+        enabled = enabled,
+        preset = preset.copy(behavior = behavior),
+        colors = palette.copy(
+            indicator = colors.primary.copy(alpha = 0.16f).compositeOver(palette.container),
+            selectedContent = colors.primary,
+        ),
+        modifier = Modifier
+            .windowInsetsPadding(WindowInsets.safeDrawing.only(WindowInsetsSides.Start + WindowInsetsSides.Vertical))
+            .width(width)
+            .tourTarget("navBar"),
+    )
 }

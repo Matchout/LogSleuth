@@ -1,12 +1,5 @@
 package io.github.shiaho777.logsleuth.app.ui.components
 
-import ui.feice.mochi.basic.rememberMochiToastState
-import io.github.shiaho777.logsleuth.app.ui.components.sleuthSegmentedColors
-import kotlinx.collections.immutable.toPersistentList
-import ui.feice.mochi.basic.MochiSegmentedDefaults
-import ui.feice.mochi.basic.MochiSegmentedControl
-import androidx.compose.ui.graphics.RectangleShape
-import ui.feice.mochi.basic.MochiSurface
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -20,16 +13,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.FilterAlt
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -39,11 +28,11 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -53,11 +42,19 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import io.github.shiaho777.logsleuth.app.R
 import io.github.shiaho777.logsleuth.app.core.logcat.LogcatEntry
+import io.github.shiaho777.logsleuth.app.ui.components.sleuthSegmentedColors
 import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentPanel
 import io.github.shiaho777.logsleuth.app.ui.theme.LocalLogTextScale
+import io.github.shiaho777.logsleuth.app.ui.theme.SleuthIcon
 import io.github.shiaho777.logsleuth.app.ui.theme.SleuthMotion
+import kotlinx.collections.immutable.toPersistentList
 import ui.feice.mochi.basic.MochiHorizontalDivider
-import androidx.compose.foundation.layout.width
+import ui.feice.mochi.basic.MochiSegmentedControl
+import ui.feice.mochi.basic.MochiSurface
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.basic.rememberMochiToastState
+import ui.feice.mochi.theme.MochiDefaults
+import ui.feice.mochi.theme.MochiWidthClass
 
 @Composable
 internal fun LogEntryDetail(
@@ -65,8 +62,7 @@ internal fun LogEntryDetail(
     onDismiss: () -> Unit,
     onMakeFilter: ((LogcatEntry) -> Unit)? = null,
 ) {
-    val width = LocalWindowInfo.current.containerSize.width
-    val wide = with(LocalDensity.current) { width.toDp() >= 600.dp }
+    val wide = MochiDefaults.widthClass() != MochiWidthClass.Compact
     var raw by remember(entry) { mutableStateOf(false) }
     val content: @Composable (CloseWithMotion) -> Unit = { close ->
         val filterAction = onMakeFilter?.let { makeFilter ->
@@ -87,7 +83,7 @@ internal fun LogEntryDetail(
         SpringDialog(
             onDismissRequest = onDismiss,
             properties = DialogProperties(usePlatformDefaultWidth = false),
-            showAtEnd = true,
+            endPaneTitle = stringResource(R.string.entry_detail),
         ) { close ->
             MochiSurface(modifier = Modifier.fillMaxSize(), shape = RectangleShape, color = MaterialTheme.colorScheme.surface) {
                 content(close)
@@ -150,7 +146,7 @@ private fun EntryDetailContent(
                     }
                 }
                 SleuthIconButton(onClick = onDismiss, modifier = Modifier.semantics { contentDescription = close }) {
-                    Icon(Icons.Default.Close, contentDescription = null)
+                    SleuthIcon(Icons.Default.Close, contentDescription = null)
                 }
             }
             val formatLabels = listOf(stringResource(R.string.entry_message), stringResource(R.string.entry_raw))
@@ -160,10 +156,10 @@ private fun EntryDetailContent(
                 items = remember(formatLabels) { formatLabels.toPersistentList() },
                 modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
                 colors = sleuthSegmentedColors(),
-                behavior = MochiSegmentedDefaults.behavior(height = 40.dp, pressScale = 1.05f),
+                behavior = sleuthSegmentedBehavior,
             )
             Column(
-                modifier = Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
+                modifier = Modifier.weight(1f, fill = false).fillMaxWidth().sleuthScroll(),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 InstrumentPanel(Modifier.fillMaxWidth()) {
@@ -203,7 +199,7 @@ private fun EntryDetailContent(
             MochiHorizontalDivider(Modifier.padding(top = 10.dp, bottom = 4.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 SleuthPrimaryButton(onClick = { copyGuarded(text, clipboard, toast, context, copied) }) {
-                    Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
+                    SleuthIcon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                     Text(
                         stringResource(if (raw) R.string.copy_raw else R.string.copy_message),
                         modifier = Modifier.padding(start = 6.dp),
@@ -211,7 +207,7 @@ private fun EntryDetailContent(
                 }
                 if (onMakeFilter != null) {
                     SleuthOutlinedButton(onClick = { onMakeFilter(entry) }) {
-                        Icon(Icons.Default.FilterAlt, contentDescription = null, modifier = Modifier.size(16.dp))
+                        SleuthIcon(Icons.Default.FilterAlt, contentDescription = null, modifier = Modifier.size(16.dp))
                         Text(stringResource(R.string.filter_from_line), modifier = Modifier.padding(start = 6.dp))
                     }
                 }

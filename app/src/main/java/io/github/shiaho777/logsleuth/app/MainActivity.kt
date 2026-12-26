@@ -1,7 +1,5 @@
 package io.github.shiaho777.logsleuth.app
 
-import ui.feice.mochi.basic.MochiSurface
-import androidx.compose.ui.graphics.RectangleShape
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -9,23 +7,25 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.core.content.IntentCompat
-import androidx.core.view.WindowCompat
-import androidx.lifecycle.lifecycleScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.SideEffect
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.res.stringResource
+import androidx.core.content.IntentCompat
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.lifecycleScope
 import androidx.navigation.compose.rememberNavController
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.shiaho777.logsleuth.app.core.importer.LogImporter
@@ -36,12 +36,15 @@ import io.github.shiaho777.logsleuth.app.ui.components.AppIconCache
 import io.github.shiaho777.logsleuth.app.ui.components.LocalAppIconCache
 import io.github.shiaho777.logsleuth.app.ui.components.LocalLogRowPrefs
 import io.github.shiaho777.logsleuth.app.ui.components.LogRowPrefs
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthToastHost
 import io.github.shiaho777.logsleuth.app.ui.navigation.LogSleuthNavHost
 import io.github.shiaho777.logsleuth.app.ui.navigation.Routes
 import io.github.shiaho777.logsleuth.app.ui.theme.LocalLogTextScale
 import io.github.shiaho777.logsleuth.app.ui.theme.LogSleuthTheme
 import javax.inject.Inject
 import kotlinx.coroutines.launch
+import ui.feice.mochi.basic.MochiSurface
+import ui.feice.mochi.basic.rememberMochiToastState
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -52,6 +55,7 @@ class MainActivity : ComponentActivity() {
 
     /** Session id produced by importing an externally shared log file. */
     private var importedSessionId by mutableStateOf<Long?>(null)
+    private var importFailed by mutableStateOf(false)
 
     /** Route requested by a later intent (singleTask → onNewIntent). */
     private var pendingRoute by mutableStateOf<String?>(null)
@@ -138,6 +142,15 @@ class MainActivity : ComponentActivity() {
                             navController = navController,
                             startDestination = startDestination,
                         )
+                        val importToast = rememberMochiToastState()
+                        if (importFailed) {
+                            val message = stringResource(R.string.import_failed)
+                            LaunchedEffect(message) {
+                                importToast.show(message, durationMillis = 3500L)
+                                importFailed = false
+                            }
+                        }
+                        SleuthToastHost(importToast)
                     }
                 }
             }
@@ -190,13 +203,7 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch {
             logImporter.import(uri)
                 .onSuccess { importedSessionId = it }
-                .onFailure {
-                    android.widget.Toast.makeText(
-                        this@MainActivity,
-                        R.string.import_failed,
-                        android.widget.Toast.LENGTH_LONG,
-                    ).show()
-                }
+                .onFailure { importFailed = true }
         }
     }
 

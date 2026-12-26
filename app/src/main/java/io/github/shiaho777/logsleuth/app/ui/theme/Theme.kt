@@ -1,7 +1,9 @@
 package io.github.shiaho777.logsleuth.app.ui.theme
 
+import android.content.Context
 import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
@@ -14,13 +16,22 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ui.feice.mochi.effect.content.MochiThemeRevealHost
+import ui.feice.mochi.effect.content.MochiThemeRevealState
+import ui.feice.mochi.effect.content.rememberMochiThemeRevealState
+import ui.feice.mochi.effect.overscroll.ProvideMochiOverscroll
 import ui.feice.mochi.material3.MochiMaterialTheme
 import ui.feice.mochi.shape.MochiRoundedRectangle
+import ui.feice.mochi.theme.LocalContentColor
+import ui.feice.mochi.theme.MochiMaterials
+
+private val SleuthMaterials = MochiMaterials(bar = null, scrollEdge = null)
 
 private val LightColors = lightColorScheme(
     primary = Color(0xFF006B5E),
@@ -163,6 +174,14 @@ val DarkLevelPalette = LevelPalette(
 
 /** Level palette for the active theme; provided by [LogSleuthTheme]. */
 val LocalLevelColors = compositionLocalOf { DarkLevelPalette }
+internal val LocalThemeReveal = staticCompositionLocalOf<MochiThemeRevealState?> { null }
+
+internal fun sleuthColors(context: Context, dark: Boolean): ColorScheme =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    } else {
+        if (dark) DarkColors else LightColors
+    }
 
 @Composable
 fun LogSleuthTheme(
@@ -175,22 +194,24 @@ fun LogSleuthTheme(
         else -> isSystemInDarkTheme()
     }
     val context = LocalContext.current
-    val colors = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
-    } else {
-        if (dark) DarkColors else LightColors
-    }
+    val colors = sleuthColors(context, dark)
     MaterialExpressiveTheme(
         colorScheme = colors.copy(background = if (dark) colors.background else colors.surfaceContainer),
         motionScheme = SleuthMotion,
         typography = SleuthTypography,
         shapes = SleuthShapes,
     ) {
-        MochiMaterialTheme(useMochiControls = true) {
+        val reveal = rememberMochiThemeRevealState()
+        MochiMaterialTheme(dark = dark, materials = SleuthMaterials, useMochiControls = true) {
             CompositionLocalProvider(
+                LocalContentColor provides colors.onSurface,
+                LocalThemeReveal provides reveal,
                 LocalLevelColors provides if (dark) DarkLevelPalette else LightLevelPalette,
-                content = content,
-            )
+            ) {
+                ProvideMochiOverscroll {
+                    MochiThemeRevealHost(reveal, content = content)
+                }
+            }
         }
     }
 }

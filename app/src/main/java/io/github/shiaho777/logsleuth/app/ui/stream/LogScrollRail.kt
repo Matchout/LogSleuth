@@ -1,9 +1,6 @@
 package io.github.shiaho777.logsleuth.app.ui.stream
 
-import ui.feice.mochi.shape.MochiRoundedRectangle
-import ui.feice.mochi.basic.MochiSurface
 import androidx.compose.animation.core.animateDpAsState
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -14,7 +11,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
@@ -28,13 +24,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Rect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawOutline
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
@@ -56,6 +52,10 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import ui.feice.mochi.basic.MochiSurface
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.shape.MochiCapsule
+import ui.feice.mochi.shape.MochiRoundedRectangle
 
 /** Touch strip hugging the right edge; the visible track is narrower. */
 internal val RailWidth = 26.dp
@@ -164,7 +164,6 @@ internal fun LogScrollRail(
         if (railHeight <= 0f) 0 else (railHeight / BandStep.toPx()).toInt().coerceIn(1, 400)
     }
     val buckets = rememberLevelBuckets(entries, bucketCount, listState)
-    // Read in composition: the Canvas draw scope below is not composable.
     val levelPalette = LocalLevelColors.current
 
     // Keep the pill readable for a moment after the finger lifts — a tap
@@ -209,7 +208,7 @@ internal fun LogScrollRail(
                 }
             },
     ) {
-        Canvas(
+        Box(
             Modifier
                 .align(Alignment.CenterEnd)
                 .fillMaxHeight()
@@ -289,42 +288,28 @@ internal fun LogScrollRail(
                     val bands = paths.map { (priority, path) ->
                         path to colorForPriority(priority, levelPalette).copy(alpha = 0.5f)
                     }
+                    val track = MochiCapsule.createOutline(Size(strip, size.height), layoutDirection, this)
                     onDrawBehind {
-                        drawRoundRect(
-                            color = trackColor,
-                            topLeft = Offset(stripX, 0f),
-                            size = Size(strip, size.height),
-                            cornerRadius = CornerRadius(strip / 2f),
-                        )
+                        translate(left = stripX) { drawOutline(track, trackColor) }
                         bands.forEach { (path, color) -> drawPath(path, color) }
                     }
+                }
+                .drawWithCache {
+                    if (!scrollable || thumbPx <= 0f || size.height <= 0f) return@drawWithCache onDrawBehind {}
+                    val width = StripWidth.toPx() + 2 * ThumbOverhang.toPx() + thumbExtra.value.toPx()
+                    val left = (size.width - width) / 2f
+                    val border = 1.dp.toPx()
+                    val innerWidth = (width - border * 2).coerceAtLeast(1f)
+                    val innerHeight = (thumbPx - border * 2).coerceAtLeast(1f)
+                    val rim = MochiCapsule.createOutline(Size(width, thumbPx), layoutDirection, this)
+                    val thumb = MochiCapsule.createOutline(Size(innerWidth, innerHeight), layoutDirection, this)
+                    onDrawBehind {
+                        val top = ScrollRailMath.thumbTop(size.height, thumbPx, progress())
+                        translate(left, top) { drawOutline(rim, outlineColor) }
+                        translate(left + border, top + border) { drawOutline(thumb, thumbColor, alpha = 0.92f) }
+                    }
                 },
-        ) {
-            if (scrollable && size.height > 0f) {
-                val top = ScrollRailMath.thumbTop(size.height, thumbPx, progress())
-                // Wider than the track, so the grip is visible at a glance
-                // even where the fingerprint underneath is the same colour.
-                val width = StripWidth.toPx() + 2 * ThumbOverhang.toPx() + thumbExtra.value.toPx()
-                val left = (size.width - width) / 2f
-                val border = 1.dp.toPx()
-                val innerWidth = (width - border * 2).coerceAtLeast(1f)
-                val innerHeight = (thumbPx - border * 2).coerceAtLeast(1f)
-                // The ring is the page colour, so the thumb separates from the
-                // fingerprint underneath it in both light and dark themes.
-                drawRoundRect(
-                    color = outlineColor,
-                    topLeft = Offset(left, top),
-                    size = Size(width, thumbPx),
-                    cornerRadius = CornerRadius(width / 2f),
-                )
-                drawRoundRect(
-                    color = thumbColor.copy(alpha = 0.92f),
-                    topLeft = Offset(left + border, top + border),
-                    size = Size(innerWidth, innerHeight),
-                    cornerRadius = CornerRadius(innerWidth / 2f),
-                )
-            }
-        }
+        )
 
         if (pillVisible && total > 0 && railHeight > 0f) {
             val shown = progress()

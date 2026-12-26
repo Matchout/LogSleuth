@@ -1,18 +1,17 @@
 package io.github.shiaho777.logsleuth.app.ui.components
 
-import ui.feice.mochi.basic.MochiSurface
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.Column
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CornerSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -21,7 +20,6 @@ import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -39,18 +37,22 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
+import io.github.shiaho777.logsleuth.app.R
 import io.github.shiaho777.logsleuth.app.ui.theme.sleuthCardColor
-import kotlinx.collections.immutable.toImmutableList
-import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
+import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.anim.MochiMotionTokens
 import ui.feice.mochi.anim.mochiReduceMotion
 import ui.feice.mochi.basic.MochiDialog
 import ui.feice.mochi.basic.MochiDialogAction
+import ui.feice.mochi.basic.MochiDialogActionRole
+import ui.feice.mochi.basic.MochiDialogDefaults
+import ui.feice.mochi.basic.MochiDialogTextField
 import ui.feice.mochi.basic.MochiSheet
 import ui.feice.mochi.basic.MochiSheetDetent
 import ui.feice.mochi.basic.MochiSheetPresentation
+import ui.feice.mochi.basic.MochiSurface
 import ui.feice.mochi.basic.rememberMochiSheetState
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiDefaults
 
 internal typealias CloseWithMotion = (() -> Unit) -> Unit
@@ -77,60 +79,69 @@ private class ModalExitState {
 }
 
 @Composable
-internal fun SpringAlertDialog(
-    onDismissRequest: () -> Unit,
+internal fun sleuthDialogColors() = MochiDialogDefaults.colors(
+    container = MaterialTheme.colorScheme.surfaceContainerHigh,
+    button = MaterialTheme.colorScheme.surfaceContainerHighest,
+)
+
+@Composable
+internal fun SleuthMessageDialog(
+    visible: Boolean,
     title: String,
-    actions: List<MochiDialogAction>,
-    message: String? = null,
-    content: (@Composable ColumnScope.(CloseWithMotion) -> Unit)? = null,
+    message: String,
+    onDismiss: () -> Unit,
 ) {
-    var visible by remember { mutableStateOf(true) }
-    val reduceMotion = mochiReduceMotion()
-    val scope = rememberCoroutineScope()
-    val exit = remember { ModalExitState() }
-    val currentDismiss by rememberUpdatedState(onDismissRequest)
-    fun runClose(action: (() -> Unit)?) {
-        if (exit.request(action)) {
-            visible = false
-            scope.launch {
-                delay(if (reduceMotion) 0L else 340L)
-                exit.finish(currentDismiss)
-            }
-        }
-    }
-    val close: CloseWithMotion = { action -> runClose(action) }
-    val currentClose by rememberUpdatedState(close)
-    val mochiActions = remember(actions) {
-        actions.map { action ->
-            MochiDialogAction(
-                label = action.label,
-                role = action.role,
-                enabled = action.enabled,
-                holdToConfirm = action.holdToConfirm,
-                onClick = { currentClose(action.onClick) },
-            )
-        }.toImmutableList()
-    }
     MochiDialog(
         visible = visible,
-        onDismissRequest = { runClose(null) },
+        onDismissRequest = onDismiss,
         title = title,
         message = message,
-        actions = mochiActions,
-        dismissOnOutsideTap = false,
-        content = content?.let { body -> { body(close) } },
+        colors = sleuthDialogColors(),
+        actions = persistentListOf(
+            MochiDialogAction(stringResource(R.string.close), role = MochiDialogActionRole.Primary),
+        ),
     )
+}
+
+@Composable
+internal fun SleuthNameDialog(
+    visible: Boolean,
+    title: String,
+    placeholder: String,
+    value: String,
+    onValueChange: (String) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: (String) -> Unit,
+    confirmLabel: String = title,
+) {
+    MochiDialog(
+        visible = visible,
+        onDismissRequest = onDismiss,
+        title = title,
+        colors = sleuthDialogColors(),
+        actions = persistentListOf(
+            MochiDialogAction(stringResource(R.string.cancel), role = MochiDialogActionRole.Cancel),
+            MochiDialogAction(
+                label = confirmLabel,
+                role = MochiDialogActionRole.Primary,
+                enabled = value.isNotBlank(),
+                onClick = { onConfirm(value) },
+            ),
+        ),
+    ) {
+        MochiDialogTextField(value = value, onValueChange = onValueChange, placeholder = placeholder)
+    }
 }
 
 @Composable
 internal fun SpringDialog(
     onDismissRequest: () -> Unit,
     properties: DialogProperties = DialogProperties(),
-    showAtEnd: Boolean = false,
+    endPaneTitle: String? = null,
     content: @Composable (CloseWithMotion) -> Unit,
 ) {
     val exit = remember { ModalExitState() }
-    SpringDialogWindow(exit, onDismissRequest, properties, showAtEnd) {
+    SpringDialogWindow(exit, onDismissRequest, properties, endPaneTitle) {
         content { action -> exit.request(action) }
     }
 }
@@ -140,31 +151,34 @@ private fun SpringDialogWindow(
     exit: ModalExitState,
     onDismiss: () -> Unit,
     properties: DialogProperties,
-    showAtEnd: Boolean = false,
+    endPaneTitle: String? = null,
     content: @Composable () -> Unit,
 ) {
     val progress = remember { Animatable(0f) }
     val visible = !exit.closing
-    LaunchedEffect(visible) {
-        progress.animateTo(if (visible) 1f else 0f, MochiMotionTokens.Pop)
-        if (!visible) exit.finish(onDismiss)
+    val reduced = mochiReduceMotion()
+    val currentDismiss by rememberUpdatedState(onDismiss)
+    LaunchedEffect(visible, reduced) {
+        val target = if (visible) 1f else 0f
+        if (reduced) progress.snapTo(target)
+        else progress.animateTo(target, if (visible) MochiMotionTokens.Pop else MochiMotionTokens.Settle)
+        if (!visible) exit.finish(currentDismiss)
     }
 
-    val dialogTitle = stringResource(androidx.compose.material3.R.string.m3c_dialog)
     Dialog(onDismissRequest = { exit.request(null) }, properties = properties) {
         SpringDialogDim(progress.asState())
-        if (showAtEnd) {
+        if (endPaneTitle != null) {
             val direction = if (LocalLayoutDirection.current == LayoutDirection.Ltr) 1 else -1
             BoxWithConstraints(Modifier.fillMaxSize().clipToBounds(), contentAlignment = Alignment.CenterEnd) {
                 Box(Modifier.fillMaxSize().clickable(interactionSource = null, indication = null) { exit.request(null) })
                 MochiSurface(
                     modifier = Modifier.width((maxWidth * 0.58f).coerceIn(360.dp, 560.dp)).fillMaxHeight()
                         .graphicsLayer { translationX = direction * size.width * (1f - progress.value) },
-                    shape = RoundedCornerShape(topStart = 28.dp, bottomStart = 28.dp),
+                    shape = MochiRoundedRectangle(28.dp).copy(topEnd = CornerSize(0.dp), bottomEnd = CornerSize(0.dp)),
                     color = sleuthCardColor(),
                     contentColor = MaterialTheme.colorScheme.onSurface,
                 ) {
-                    Box(Modifier.semantics { paneTitle = dialogTitle }) { content() }
+                    Box(Modifier.semantics { paneTitle = endPaneTitle }) { content() }
                 }
             }
         } else {

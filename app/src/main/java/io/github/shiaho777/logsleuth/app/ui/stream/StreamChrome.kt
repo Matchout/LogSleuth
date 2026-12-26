@@ -1,12 +1,7 @@
 package io.github.shiaho777.logsleuth.app.ui.stream
 
-import ui.feice.mochi.basic.MochiSheetHeader
-import androidx.compose.ui.graphics.RectangleShape
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import ui.feice.mochi.basic.MochiButtonGroup
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -17,6 +12,7 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -29,9 +25,7 @@ import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.BubbleChart
 import androidx.compose.material.icons.filled.Clear
@@ -51,23 +45,25 @@ import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.TextFields
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -85,43 +81,50 @@ import io.github.shiaho777.logsleuth.app.core.logcat.LogcatEngine
 import io.github.shiaho777.logsleuth.app.data.db.SessionEntity
 import io.github.shiaho777.logsleuth.app.service.RecordingState
 import io.github.shiaho777.logsleuth.app.ui.components.SearchInputBar
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthIconButton
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthIconMenu
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthPrimaryButton
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthTextButton
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthToggleIconButton
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthTonalButton
 import io.github.shiaho777.logsleuth.app.ui.components.SpringBottomSheet
+import io.github.shiaho777.logsleuth.app.ui.components.sleuthScroll
 import io.github.shiaho777.logsleuth.app.ui.guide.tourTarget
+import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentBarIconButton
 import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentPanel
 import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentTopBar
 import io.github.shiaho777.logsleuth.app.ui.theme.LocalLevelColors
 import io.github.shiaho777.logsleuth.app.ui.theme.SleuthGraphic
+import io.github.shiaho777.logsleuth.app.ui.theme.SleuthIcon
 import io.github.shiaho777.logsleuth.app.ui.theme.SleuthMark
 import io.github.shiaho777.logsleuth.app.ui.theme.SleuthMotion
+import io.github.shiaho777.logsleuth.app.ui.theme.sleuthCardColor
 import io.github.shiaho777.logsleuth.app.ui.theme.sleuthGroupBackground
-import ui.feice.mochi.basic.MochiButton
-import ui.feice.mochi.basic.MochiButtonDefaults
-import ui.feice.mochi.basic.MochiButtonStyle
-import ui.feice.mochi.basic.MochiHorizontalDivider
-import ui.feice.mochi.basic.MochiIconButton
-import ui.feice.mochi.basic.MochiLogView
-import ui.feice.mochi.basic.MochiTooltip
-import ui.feice.mochi.effect.content.MochiMorphIcon
-import ui.feice.mochi.list.MochiListIconTile
-import ui.feice.mochi.shape.MochiRoundedRectangle
-import kotlinx.collections.immutable.persistentListOf
 import java.text.NumberFormat
+import kotlinx.collections.immutable.persistentListOf
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
-import io.github.shiaho777.logsleuth.app.ui.theme.sleuthCardColor
-import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentBarIconButton
-import kotlinx.collections.immutable.toImmutableList
-import ui.feice.mochi.basic.MochiIconDropdown
-import ui.feice.mochi.basic.MochiItem
-import ui.feice.mochi.basic.MochiMorphIndicator
-import ui.feice.mochi.basic.MochiSurface
-import ui.feice.mochi.basic.MochiProgressBar
-import io.github.shiaho777.logsleuth.app.ui.components.SleuthTonalButton
-import io.github.shiaho777.logsleuth.app.ui.components.SleuthIconButton
-import io.github.shiaho777.logsleuth.app.ui.components.SleuthPrimaryButton
-import io.github.shiaho777.logsleuth.app.ui.components.SleuthTextButton
+import ui.feice.mochi.basic.MochiButtonDefaults
+import ui.feice.mochi.basic.MochiButtonGroup
+import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiFloatingActionButton
+import ui.feice.mochi.basic.MochiHorizontalDivider
+import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.basic.MochiItem
+import ui.feice.mochi.basic.MochiLogView
+import ui.feice.mochi.basic.MochiMorphIndicator
+import ui.feice.mochi.basic.MochiProgressBar
+import ui.feice.mochi.basic.MochiSheetHeader
+import ui.feice.mochi.basic.MochiSurface
+import ui.feice.mochi.basic.MochiTooltip
+import ui.feice.mochi.basic.MochiWavyProgressRing
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.effect.content.MochiCounterText
+import ui.feice.mochi.effect.content.MochiMorphIcon
+import ui.feice.mochi.list.MochiListIconTile
+import ui.feice.mochi.shape.MochiRoundedRectangle
 
 /**
  * Presentational chrome around the live list: top bars, status banners, the
@@ -172,7 +175,6 @@ internal fun RecordingBanner(
         container = Color.Transparent,
         content = accent,
         pressedContainer = accent.copy(alpha = 0.10f),
-        glow = Color.Transparent,
     )
     MochiSurface(
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
@@ -182,7 +184,7 @@ internal fun RecordingBanner(
     ) {
         Column(Modifier.padding(start = 14.dp, end = 6.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(
+                SleuthIcon(
                     if (paused) Icons.Default.Pause else Icons.Default.FiberManualRecord,
                     contentDescription = null,
                     modifier = Modifier.size(18.dp),
@@ -208,7 +210,7 @@ internal fun RecordingBanner(
                 }
                 MochiTooltip(text = stopLabel) {
                     MochiIconButton(onClick = onStop, style = MochiButtonStyle.Text, colors = actionColors, size = 48.dp) {
-                        Icon(
+                        SleuthIcon(
                             Icons.Default.Stop,
                             contentDescription = stopLabel,
                             tint = colors.error,
@@ -292,42 +294,19 @@ internal fun StreamCapturePanel(
     val snapshotLabel = stringResource(R.string.stream_snapshot)
     val recordLabel = stringResource(R.string.stream_record)
     val recordEnabled = access?.granted == true && !recording
-    val textButtonColors = MochiButtonDefaults.colors(MochiButtonStyle.Text).copy(
-        container = Color.Transparent,
-        content = colors.onSurfaceVariant,
-        pressedContainer = colors.primary.copy(alpha = 0.1f),
-        glow = Color.Transparent,
-        disabledContainer = Color.Transparent,
-        disabledContent = colors.onSurfaceVariant.copy(alpha = 0.4f),
-    )
-    val pauseButtonColors = textButtonColors.copy(
-        container = if (paused) colors.primary.copy(alpha = 0.12f) else Color.Transparent,
-        content = if (paused) colors.primary else colors.onSurfaceVariant,
-    )
-    val recordButtonColors = MochiButtonDefaults.colors(MochiButtonStyle.Outlined).copy(
-        container = Color.Transparent,
-        content = colors.primary,
-        outline = if (recordEnabled) colors.primary.copy(alpha = 0.5f) else colors.outlineVariant,
-        pressedContainer = colors.primary.copy(alpha = 0.08f),
-        glow = Color.Transparent,
-        disabledContainer = Color.Transparent,
-        disabledContent = colors.onSurfaceVariant.copy(alpha = 0.45f),
-    )
-    val recordContentColor = if (recordEnabled) colors.primary else colors.onSurfaceVariant.copy(alpha = 0.45f)
-
     MochiSurface(modifier = Modifier.fillMaxWidth(), shape = RectangleShape, color = sleuthGroupBackground(), contentColor = colors.onSurface) {
         Column(Modifier.fillMaxWidth()) {
             Row(
-                modifier = Modifier.fillMaxWidth().heightIn(min = 60.dp).padding(start = 16.dp, end = 12.dp),
+                modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp).padding(start = 16.dp, end = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
                 Row(
-                    modifier = Modifier.weight(1f).tourTarget("engineStatus"),
+                    modifier = Modifier.weight(1f).tourTarget("engineStatus").padding(end = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     if (state == LogcatEngine.State.STARTING && access?.granted == true && !adbHeld) {
-                        MochiMorphIndicator(Modifier.size(20.dp), color = colors.primary)
+                        MochiWavyProgressRing(progress = null, size = 22.dp, strokeWidth = 2.dp, amplitude = 1.dp, color = colors.primary)
                     } else {
                         Box(Modifier.size(8.dp).clip(CircleShape).background(tint))
                     }
@@ -340,7 +319,7 @@ internal fun StreamCapturePanel(
                             Text(
                                 stringResource(current),
                                 style = MaterialTheme.typography.titleSmall,
-                                maxLines = 1,
+                                maxLines = 2,
                                 overflow = TextOverflow.Ellipsis,
                             )
                         }
@@ -356,48 +335,38 @@ internal fun StreamCapturePanel(
                     }
                 }
                 if (showActions) {
-                    MochiIconButton(
-                        onClick = onPauseToggle,
-                        style = MochiButtonStyle.Text,
-                        colors = pauseButtonColors,
-                        size = 48.dp,
+                    SleuthToggleIconButton(
+                        checked = paused,
+                        onCheckedChange = { onPauseToggle() },
+                        tooltip = pauseLabel,
                         modifier = Modifier.tourTarget("pause"),
                     ) {
                         MochiMorphIcon(
                             icon = if (paused) Icons.Default.PlayArrow else Icons.Default.Pause,
-                            modifier = Modifier.size(22.dp).semantics { contentDescription = pauseLabel },
-                            tint = if (paused) colors.primary else colors.onSurfaceVariant,
+                            modifier = Modifier.semantics { contentDescription = pauseLabel },
+                            tint = if (paused) colors.onSecondaryContainer else colors.onSurfaceVariant,
                         )
                     }
-                    MochiIconButton(
-                        onClick = onSave,
-                        style = MochiButtonStyle.Text,
-                        colors = textButtonColors,
-                        size = 48.dp,
-                        modifier = Modifier.tourTarget("scopeActions"),
-                    ) {
-                        Icon(Icons.Default.Save, snapshotLabel, Modifier.size(22.dp), tint = colors.onSurfaceVariant)
+                    SleuthIconButton(onClick = onSave, modifier = Modifier.tourTarget("scopeActions"), tooltip = snapshotLabel) {
+                        SleuthIcon(Icons.Default.Save, snapshotLabel)
                     }
-                    MochiButton(
-                        onClick = onStartRecording,
-                        enabled = recordEnabled,
-                        style = MochiButtonStyle.Outlined,
-                        colors = recordButtonColors,
-                        minHeight = 40.dp,
-                        cornerRadius = 16.dp,
-                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-                        modifier = Modifier.padding(start = 4.dp),
-                    ) {
-                        Icon(Icons.Default.FiberManualRecord, null, Modifier.size(14.dp), tint = recordContentColor)
-                        Spacer(Modifier.width(6.dp))
-                        Text(recordLabel, style = MaterialTheme.typography.labelLarge, color = recordContentColor, maxLines = 1)
+                    AnimatedVisibility(visible = !recording, enter = fadeIn(), exit = fadeOut()) {
+                        SleuthPrimaryButton(
+                            onClick = onStartRecording,
+                            enabled = recordEnabled,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            modifier = Modifier.padding(start = 4.dp),
+                        ) {
+                            SleuthIcon(Icons.Default.FiberManualRecord, null, Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text(recordLabel, style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                        }
                     }
                 }
             }
-            if (paused) {
+            AnimatedVisibility(visible = paused, enter = SleuthMotion.expand(), exit = SleuthMotion.collapse()) {
                 PausedBanner(pausedIncoming, onPauseToggle, showResume = !showActions)
             }
-            MochiHorizontalDivider(thickness = 0.5.dp, color = colors.outlineVariant.copy(alpha = 0.4f))
         }
     }
 }
@@ -414,7 +383,7 @@ private fun StreamActionButton(
         modifier = modifier,
         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp),
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
+        SleuthIcon(icon, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(5.dp))
         Text(label)
     }
@@ -432,8 +401,14 @@ internal fun StreamTopBar(
     InstrumentTopBar(
         title = {
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                SleuthMark(Modifier.size(36.dp))
-                Text(stringResource(R.string.app_name), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                if (LocalDensity.current.fontScale <= 1.15f) SleuthMark(Modifier.size(36.dp))
+                Text(
+                    stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.titleLarge,
+                    minFontScale = 0.85f,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
         },
         actions = {
@@ -443,47 +418,35 @@ internal fun StreamTopBar(
                 modifier = Modifier.tourTarget("search"),
                 tooltip = searchLabel,
             ) {
-                Icon(Icons.Default.Search, contentDescription = searchLabel, tint = MaterialTheme.colorScheme.onSurface)
+                SleuthIcon(Icons.Default.Search, contentDescription = searchLabel, tint = MaterialTheme.colorScheme.onSurface)
             }
-            val barColors = MochiButtonDefaults.barColors()
-            val bubbleColors = barColors.copy(
-                container = if (bubbleEnabled) MaterialTheme.colorScheme.primary.copy(alpha = 0.16f) else barColors.container,
-                content = if (bubbleEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-            )
             val bubbleLabel = stringResource(R.string.bubble_controls)
-            MochiTooltip(text = bubbleLabel) {
-                MochiIconButton(
-                    onClick = onBubbleToggle,
-                    style = MochiButtonStyle.Tonal,
-                    colors = bubbleColors,
-                    size = 48.dp,
-                    modifier = Modifier.tourTarget("bubble"),
-                ) {
-                    Icon(
-                        Icons.Default.BubbleChart,
-                        contentDescription = bubbleLabel,
-                        tint = if (bubbleEnabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
-                    )
-                }
+            SleuthToggleIconButton(
+                checked = bubbleEnabled,
+                onCheckedChange = { onBubbleToggle() },
+                tooltip = bubbleLabel,
+                modifier = Modifier.tourTarget("bubble"),
+            ) {
+                SleuthIcon(Icons.Default.BubbleChart, contentDescription = bubbleLabel)
             }
             var more by remember { mutableStateOf(false) }
             val moreItems = listOf(
                 MochiItem(
                     label = stringResource(R.string.clear_logs_title),
-                    icon = { tint -> Icon(Icons.Default.Clear, null, Modifier.size(18.dp), tint = tint) },
+                    icon = { tint -> SleuthIcon(Icons.Default.Clear, null, Modifier.size(18.dp), tint = tint) },
                 ),
                 MochiItem(
                     label = stringResource(R.string.restart_logging),
-                    icon = { tint -> Icon(Icons.Default.Refresh, null, Modifier.size(18.dp), tint = tint) },
+                    icon = { tint -> SleuthIcon(Icons.Default.Refresh, null, Modifier.size(18.dp), tint = tint) },
                 ),
             )
-            MochiIconDropdown(
+            SleuthIconMenu(
                 expanded = more,
                 onExpandedChange = { more = it },
                 items = moreItems.toImmutableList(),
                 onItemClick = { index -> if (index == 0) onClear() else onRestart() },
             ) {
-                Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more), tint = MaterialTheme.colorScheme.onSurface)
+                SleuthIcon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.more), tint = MaterialTheme.colorScheme.onSurface)
             }
         },
     )
@@ -497,10 +460,11 @@ internal fun SearchTopBar(
     pending: Boolean,
     caseSensitive: Boolean,
     onQueryChange: (String) -> Unit,
-    onCaseSensitiveChange: (Boolean) -> Unit,
+    onCaseSensitiveChange: ((Boolean) -> Unit)?,
     onPrev: () -> Unit,
     onNext: () -> Unit,
     onClose: () -> Unit,
+    label: String = stringResource(R.string.search_hint),
 ) {
     val colors = MaterialTheme.colorScheme
     val caseLabel = stringResource(R.string.search_case_sensitive)
@@ -509,68 +473,72 @@ internal fun SearchTopBar(
     val canNavigate = !pending && hits > 0
 
     MochiSurface(modifier = Modifier.fillMaxWidth(), shape = RectangleShape, color = sleuthGroupBackground()) {
-        Column(
-            modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp),
+        BoxWithConstraints(
+            Modifier.fillMaxWidth().statusBarsPadding().padding(horizontal = 12.dp),
         ) {
-            SearchInputBar(
-                query = query,
-                label = stringResource(R.string.search_hint),
-                onQueryChange = onQueryChange,
-                onClose = onClose,
-                onSubmit = { if (canNavigate) onNext() },
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                val caseColors = MochiButtonDefaults.colors(MochiButtonStyle.Text).copy(
-                    container = if (caseSensitive) colors.primary.copy(alpha = 0.12f) else Color.Transparent,
-                    content = if (caseSensitive) colors.primary else colors.onSurfaceVariant,
-                    pressedContainer = colors.primary.copy(alpha = 0.08f),
-                    glow = Color.Transparent,
-                )
-                MochiIconButton(onClick = { onCaseSensitiveChange(!caseSensitive) }, style = MochiButtonStyle.Text, colors = caseColors, size = 48.dp) {
-                    Icon(Icons.Default.TextFields, contentDescription = caseLabel, tint = caseColors.content)
-                }
-                Box(Modifier.weight(1f).padding(horizontal = 4.dp)) {
-                    when {
-                        query.isBlank() -> Unit
-                        pending -> Row(verticalAlignment = Alignment.CenterVertically) {
-                            MochiMorphIndicator(Modifier.size(24.dp), color = colors.primary)
-                            Text(stringResource(R.string.search_pending), style = MaterialTheme.typography.labelMedium)
-                        }
-                        hits == 0 -> Text(
-                            stringResource(R.string.search_no_hits),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = colors.onSurfaceVariant,
-                        )
-                        else -> {
-                            val description = stringResource(R.string.search_position_accessible, hitIndex + 1, hits)
-                            Text(
-                                stringResource(R.string.search_position, hitIndex + 1, hits),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = colors.onSurfaceVariant,
-                                modifier = Modifier.clearAndSetSemantics { contentDescription = description },
-                            )
+            val scale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+            val toolsWidth = 144.dp + 140.dp * scale
+            val inline = maxWidth >= toolsWidth + 300.dp * scale
+            val controls: @Composable (Modifier) -> Unit = { modifier ->
+                Row(
+                    modifier = modifier,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    if (onCaseSensitiveChange != null) {
+                        SleuthToggleIconButton(
+                            checked = caseSensitive,
+                            onCheckedChange = onCaseSensitiveChange,
+                            tooltip = caseLabel,
+                        ) {
+                            SleuthIcon(Icons.Default.TextFields, contentDescription = caseLabel)
                         }
                     }
-                }
-                val navColors = MochiButtonDefaults.colors(MochiButtonStyle.Text).copy(
-                    container = Color.Transparent,
-                    content = if (canNavigate) colors.onSurface else colors.onSurfaceVariant.copy(alpha = 0.4f),
-                    pressedContainer = colors.primary.copy(alpha = 0.08f),
-                    glow = Color.Transparent,
-                    disabledContainer = Color.Transparent,
-                    disabledContent = colors.onSurfaceVariant.copy(alpha = 0.4f),
-                )
-                MochiIconButton(onClick = onPrev, enabled = canNavigate, style = MochiButtonStyle.Text, colors = navColors, size = 48.dp) {
-                    Icon(Icons.Default.KeyboardArrowUp, contentDescription = previousLabel, tint = navColors.content)
-                }
-                MochiIconButton(onClick = onNext, enabled = canNavigate, style = MochiButtonStyle.Text, colors = navColors, size = 48.dp) {
-                    Icon(Icons.Default.KeyboardArrowDown, contentDescription = nextLabel, tint = navColors.content)
+                    Box(Modifier.weight(1f).padding(horizontal = 4.dp)) {
+                        when {
+                            query.isBlank() -> Unit
+                            pending -> Row(verticalAlignment = Alignment.CenterVertically) {
+                                MochiMorphIndicator(Modifier.size(24.dp), color = colors.primary)
+                                Text(stringResource(R.string.search_pending), style = MaterialTheme.typography.labelMedium)
+                            }
+                            hits == 0 -> Text(
+                                stringResource(R.string.search_no_hits),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = colors.onSurfaceVariant,
+                            )
+                            else -> {
+                                val description = stringResource(R.string.search_position_accessible, hitIndex + 1, hits)
+                                Text(
+                                    stringResource(R.string.search_position, hitIndex + 1, hits),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = colors.onSurfaceVariant,
+                                    modifier = Modifier.clearAndSetSemantics { contentDescription = description },
+                                )
+                            }
+                        }
+                    }
+                    SleuthIconButton(onClick = onPrev, enabled = canNavigate, tooltip = previousLabel) {
+                        SleuthIcon(Icons.Default.KeyboardArrowUp, contentDescription = previousLabel)
+                    }
+                    SleuthIconButton(onClick = onNext, enabled = canNavigate, tooltip = nextLabel) {
+                        SleuthIcon(Icons.Default.KeyboardArrowDown, contentDescription = nextLabel)
+                    }
                 }
             }
-            MochiHorizontalDivider(thickness = 0.5.dp, color = colors.outlineVariant)
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    SearchInputBar(
+                        modifier = Modifier.weight(1f).padding(bottom = if (inline) 6.dp else 0.dp),
+                        query = query,
+                        label = label,
+                        onQueryChange = onQueryChange,
+                        onClose = onClose,
+                        onSubmit = { if (canNavigate) onNext() },
+                    )
+                    if (inline) controls(Modifier.width(toolsWidth))
+                }
+                if (!inline) controls(Modifier.fillMaxWidth())
+                MochiHorizontalDivider(thickness = 0.5.dp, color = colors.outlineVariant)
+            }
         }
     }
 }
@@ -584,8 +552,7 @@ internal fun StreamListFooter(total: Int) {
         stringResource(R.string.scrollbar_total, formattedTotal),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
-        style = MaterialTheme.typography.labelSmall,
-        textAlign = TextAlign.End,
+        style = MaterialTheme.typography.labelSmall.copy(textAlign = TextAlign.End),
     )
 }
 
@@ -639,10 +606,10 @@ internal fun JumpFabs(
                     onClick = onJumpTop,
                     size = 48.dp,
                     colors = MochiButtonDefaults.colors(MochiButtonStyle.Tonal).copy(
-                        container = sleuthCardColor(), content = MaterialTheme.colorScheme.onSurfaceVariant, glow = Color.Transparent,
+                        container = sleuthCardColor(), content = MaterialTheme.colorScheme.onSurfaceVariant,
                     ),
                 ) {
-                    Icon(
+                    SleuthIcon(
                         Icons.Default.KeyboardArrowUp,
                         contentDescription = topLabel,
                     )
@@ -660,10 +627,10 @@ internal fun JumpFabs(
                     onClick = onJumpBottom,
                     size = 48.dp,
                     colors = MochiButtonDefaults.colors(MochiButtonStyle.Filled).copy(
-                        container = MaterialTheme.colorScheme.primary, content = MaterialTheme.colorScheme.onPrimary, glow = Color.Transparent,
+                        container = MaterialTheme.colorScheme.primary, content = MaterialTheme.colorScheme.onPrimary,
                     ),
                 ) {
-                    Icon(
+                    SleuthIcon(
                         Icons.Default.KeyboardArrowDown,
                         contentDescription = bottomLabel,
                     )
@@ -691,13 +658,10 @@ internal fun SelectionBar(
         container = Color.Transparent,
         content = colors.onSurfaceVariant,
         pressedContainer = colors.primary.copy(alpha = 0.10f),
-        glow = Color.Transparent,
     )
     val primaryColors = MochiButtonDefaults.colors(MochiButtonStyle.Filled).copy(
         container = colors.primary,
         content = colors.onPrimary,
-        pressedContainer = Color.Transparent,
-        glow = Color.Transparent,
     )
     AnimatedVisibility(
         visible = visible,
@@ -707,19 +671,18 @@ internal fun SelectionBar(
     ) {
         MochiSurface(
             modifier = Modifier.widthIn(max = 560.dp).fillMaxWidth(),
-            shape = MochiRoundedRectangle(28.dp),
-            color = sleuthCardColor(),
+            shape = MaterialTheme.shapes.large,
+            color = colors.surfaceContainerHigh,
             contentColor = colors.onSurface,
         ) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-                Text(
-                    stringResource(R.string.selected_count, count),
+            Column(Modifier.fillMaxWidth().padding(vertical = 4.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                val selectionLabel = stringResource(R.string.selected_count, count)
+                MochiCounterText(
+                    value = count.toLong(),
+                    format = { selectionLabel },
                     style = MaterialTheme.typography.titleSmall,
                     color = colors.primary,
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
-                    textAlign = TextAlign.Center,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(vertical = 4.dp).clearAndSetSemantics { contentDescription = selectionLabel },
                 )
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
                     val selectAllLabel = stringResource(R.string.select_all)
@@ -731,22 +694,22 @@ internal fun SelectionBar(
                         haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
                         onSelectAll()
                     }, style = MochiButtonStyle.Text, colors = itemColors, size = 48.dp) {
-                        Icon(Icons.Default.SelectAll, selectAllLabel, tint = colors.onSurfaceVariant)
+                        SleuthIcon(Icons.Default.SelectAll, selectAllLabel, tint = colors.onSurfaceVariant)
                     }
                     MochiIconButton(onClick = onExtendedCopy, style = MochiButtonStyle.Text, colors = itemColors, size = 48.dp) {
-                        Icon(Icons.Default.TextFields, extendedCopyLabel, tint = colors.onSurfaceVariant)
+                        SleuthIcon(Icons.Default.TextFields, extendedCopyLabel, tint = colors.onSurfaceVariant)
                     }
                     MochiIconButton(onClick = onSave, style = MochiButtonStyle.Text, colors = itemColors, size = 48.dp) {
-                        Icon(Icons.Default.Save, saveLabel, tint = colors.onSurfaceVariant)
+                        SleuthIcon(Icons.Default.Save, saveLabel, tint = colors.onSurfaceVariant)
                     }
                     MochiIconButton(onClick = onCopy, style = MochiButtonStyle.Filled, colors = primaryColors, size = 48.dp) {
-                        Icon(Icons.Default.ContentCopy, copyLabel, tint = colors.onPrimary)
+                        SleuthIcon(Icons.Default.ContentCopy, copyLabel, tint = colors.onPrimary)
                     }
                     MochiIconButton(onClick = {
                         haptic.performHapticFeedback(HapticFeedbackType.ToggleOff)
                         onClear()
                     }, style = MochiButtonStyle.Text, colors = itemColors, size = 48.dp) {
-                        Icon(Icons.Default.Close, closeLabel, tint = colors.onSurfaceVariant)
+                        SleuthIcon(Icons.Default.Close, closeLabel, tint = colors.onSurfaceVariant)
                     }
                 }
             }
@@ -780,11 +743,11 @@ internal fun ExtendedCopySheet(text: String, onDismiss: () -> Unit) {
         MochiSheetHeader(
             title = stringResource(R.string.extended_copy),
             navigationIcon = {
-                Icon(Icons.Outlined.Description, null, tint = MaterialTheme.colorScheme.primary)
+                SleuthIcon(Icons.Outlined.Description, null, tint = MaterialTheme.colorScheme.primary)
             },
             actions = {
                 SleuthIconButton(onClick = { close(onDismiss) }) {
-                    Icon(Icons.Default.Close, stringResource(R.string.close))
+                    SleuthIcon(Icons.Default.Close, stringResource(R.string.close))
                 }
             },
         )
@@ -816,7 +779,7 @@ internal fun RecordingSavedSheet(
 ) {
     SpringBottomSheet(onDismissRequest = onDismiss) { close ->
         Column(
-            modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            modifier = Modifier.fillMaxWidth().sleuthScroll()
                 .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
@@ -858,7 +821,7 @@ internal fun RecordingSavedSheet(
                 }
             }
             SleuthPrimaryButton(onClick = { close(onOpenSession) }, modifier = Modifier.fillMaxWidth()) {
-                Icon(Icons.Outlined.Description, contentDescription = null)
+                SleuthIcon(Icons.Outlined.Description, contentDescription = null)
                 Spacer(Modifier.width(8.dp))
                 Text(stringResource(R.string.report_preview))
             }

@@ -5,15 +5,17 @@ import androidx.compose.animation.SizeTransform
 import androidx.compose.animation.core.FastOutLinearInEasing
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.material3.MotionScheme
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.material3.MotionScheme
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -30,7 +32,7 @@ internal object SleuthMotion : MotionScheme by MotionScheme.expressive() {
         tween(durationMillis = 120, easing = FastOutLinearInEasing)
 
     fun <T> spatial(visibilityThreshold: T? = null): FiniteAnimationSpec<T> =
-        spring(dampingRatio = 0.86f, stiffness = MochiMotions.stiffnessFor(0.34f))
+        spring(dampingRatio = 0.86f, stiffness = MochiMotions.stiffnessFor(0.34f), visibilityThreshold = visibilityThreshold)
 
     fun enter(offset: Int) = fadeIn(defaultEffectsSpec()) +
         slideInHorizontally(mochiSpring<IntOffset>(0.42f, 1f)) { offset }
@@ -43,6 +45,12 @@ internal object SleuthMotion : MotionScheme by MotionScheme.expressive() {
         initialContentExit = exit(offset),
         sizeTransform = SizeTransform { _, _ -> mochiSpring<IntSize>(0.28f, 1f) },
     )
+
+    fun expandRail() =
+        expandHorizontally(mochiSpring<IntSize>(0.34f, 1f), expandFrom = Alignment.End) + fadeIn(defaultEffectsSpec())
+
+    fun collapseRail() =
+        shrinkHorizontally(mochiSpring<IntSize>(0.28f, 1f), shrinkTowards = Alignment.End) + fadeOut(fastEffectsSpec())
 
     fun expand(from: Alignment.Vertical = Alignment.Top) =
         expandVertically(mochiSpring<IntSize>(0.28f, 1f), expandFrom = from) + fadeIn(defaultEffectsSpec())

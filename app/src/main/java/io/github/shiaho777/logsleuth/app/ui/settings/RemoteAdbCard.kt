@@ -13,7 +13,6 @@ import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.Sync
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -23,10 +22,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.shiaho777.logsleuth.app.R
 import io.github.shiaho777.logsleuth.app.core.remoteadb.RemoteAdbManager.Status
@@ -38,7 +37,8 @@ import ui.feice.mochi.basic.MochiButtonGroup
 import ui.feice.mochi.basic.MochiIntField
 import ui.feice.mochi.basic.MochiListTextFieldDefaults
 import ui.feice.mochi.basic.MochiListTextFieldRow
-import ui.feice.mochi.basic.MochiMorphIndicator
+import ui.feice.mochi.basic.MochiWavyProgressRing
+import ui.feice.mochi.basic.Text
 import ui.feice.mochi.theme.MochiTheme
 
 @Composable
@@ -140,7 +140,7 @@ internal fun RemoteAdbCard(
                         enabled = canTest && !isConnecting,
                         modifier = Modifier.weight(1f),
                     ) {
-                        if (isConnecting) MochiMorphIndicator(size = 24.dp)
+                        if (isConnecting) MochiWavyProgressRing(progress = null, size = 24.dp, strokeWidth = 2.dp, amplitude = 1.dp)
                         Text(stringResource(if (isConnecting) R.string.remote_connecting else R.string.remote_test))
                     }
                 }

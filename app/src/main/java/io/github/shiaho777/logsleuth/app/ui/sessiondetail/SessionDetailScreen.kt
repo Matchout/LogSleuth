@@ -1,8 +1,5 @@
 package io.github.shiaho777.logsleuth.app.ui.sessiondetail
 
-import ui.feice.mochi.basic.rememberMochiToastState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.foundation.layout.Arrangement
@@ -23,21 +20,25 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.github.shiaho777.logsleuth.app.R
@@ -51,30 +52,34 @@ import io.github.shiaho777.logsleuth.app.ui.components.EmptyState
 import io.github.shiaho777.logsleuth.app.ui.components.FilterBar
 import io.github.shiaho777.logsleuth.app.ui.components.LogEntryDetail
 import io.github.shiaho777.logsleuth.app.ui.components.LogRow
-import io.github.shiaho777.logsleuth.app.ui.components.SpringAlertDialog
-import io.github.shiaho777.logsleuth.app.ui.components.SpringPagerTabs
+import io.github.shiaho777.logsleuth.app.ui.components.SearchBarTransition
 import io.github.shiaho777.logsleuth.app.ui.components.SessionShareSheet
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthIconMenu
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthNameDialog
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthToastHost
+import io.github.shiaho777.logsleuth.app.ui.components.SpringPagerTabs
 import io.github.shiaho777.logsleuth.app.ui.crashes.CrashCard
 import io.github.shiaho777.logsleuth.app.ui.navigation.LocalSharedTransitionScope
 import io.github.shiaho777.logsleuth.app.ui.stream.CaptureNotice
 import io.github.shiaho777.logsleuth.app.ui.stream.SearchTopBar
+import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentBackButton
+import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentBarIconButton
 import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentPanel
 import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentTopBar
+import io.github.shiaho777.logsleuth.app.ui.theme.SleuthIcon
 import io.github.shiaho777.logsleuth.app.ui.theme.SleuthMotion
+import io.github.shiaho777.logsleuth.app.ui.theme.isNarrowWindow
 import java.text.DateFormat
 import java.util.Date
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
-import ui.feice.mochi.basic.MochiDialogAction
-import ui.feice.mochi.basic.MochiDialogActionRole
-import ui.feice.mochi.basic.MochiDialogTextField
-import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentBarIconButton
-import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentBackButton
-import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.basic.MochiItem
 import ui.feice.mochi.basic.MochiMorphIndicator
+import ui.feice.mochi.basic.rememberMochiToastState
 import ui.feice.mochi.basic.rememberSaveableMochiSheetState
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import io.github.shiaho777.logsleuth.app.ui.components.SleuthToastHost
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.effect.scroll.mochiScrollIndicator
+import ui.feice.mochi.list.MochiListRow
 
 @Composable
 fun SessionDetailScreen(
@@ -120,51 +125,63 @@ fun SessionDetailScreen(
     Box(Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
-            if (ui.searching) {
-                SearchTopBar(
-                    query = ui.searchQuery,
-                    hits = ui.searchHits.size,
-                    hitIndex = ui.searchHitIndex,
-                    pending = ui.searchPending,
-                    caseSensitive = ui.searchCaseSensitive,
-                    onQueryChange = viewModel::setSearchQuery,
-                    onCaseSensitiveChange = viewModel::setSearchCaseSensitive,
-                    onPrev = { viewModel.nextSearchHit(-1) },
-                    onNext = { viewModel.nextSearchHit(1) },
-                    onClose = { viewModel.setSearching(false) },
-                )
-            } else {
-                InstrumentTopBar(
-                    title = ui.session?.name ?: stringResource(R.string.sessions_title),
-                    navigationIcon = { InstrumentBackButton(onClick = onBack) },
-                    actions = {
-                        InstrumentBarIconButton(
-                            onClick = {
-                                bookmarkedLine = null
-                                viewModel.setSearching(true)
-                                scope.launch { pagerState.animateScrollToPage(0, animationSpec = SleuthMotion.spatial()) }
-                            },
-                            tooltip = stringResource(R.string.search_hint),
-                        ) {
-                            Icon(Icons.Default.Search, contentDescription = stringResource(R.string.search_hint), tint = MaterialTheme.colorScheme.onSurface)
-                        }
-                        InstrumentBarIconButton(
-                            onClick = {
+            SearchBarTransition(ui.searching) { searching ->
+                if (searching) {
+                    SearchTopBar(
+                        query = ui.searchQuery,
+                        hits = ui.searchHits.size,
+                        hitIndex = ui.searchHitIndex,
+                        pending = ui.searchPending,
+                        caseSensitive = ui.searchCaseSensitive,
+                        onQueryChange = viewModel::setSearchQuery,
+                        onCaseSensitiveChange = viewModel::setSearchCaseSensitive,
+                        onPrev = { viewModel.nextSearchHit(-1) },
+                        onNext = { viewModel.nextSearchHit(1) },
+                        onClose = { viewModel.setSearching(false) },
+                    )
+                } else {
+                    InstrumentTopBar(
+                        title = ui.session?.name ?: stringResource(R.string.sessions_title),
+                        navigationIcon = { InstrumentBackButton(onClick = onBack) },
+                        actions = {
+                            InstrumentBarIconButton(
+                                onClick = {
+                                    bookmarkedLine = null
+                                    viewModel.setSearching(true)
+                                    scope.launch { pagerState.animateScrollToPage(0, animationSpec = SleuthMotion.spatial()) }
+                                },
+                                tooltip = stringResource(R.string.search_hint),
+                            ) {
+                                SleuthIcon(Icons.Default.Search, contentDescription = stringResource(R.string.search_hint), tint = MaterialTheme.colorScheme.onSurface)
+                            }
+                            val renameLabel = stringResource(R.string.session_rename)
+                            val shareLabel = stringResource(R.string.share_logs)
+                            val rename = {
                                 renameText = ui.session?.name.orEmpty()
                                 showRename = true
-                            },
-                            tooltip = stringResource(R.string.session_rename),
-                        ) {
-                            Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.session_rename), tint = MaterialTheme.colorScheme.onSurface)
-                        }
-                        InstrumentBarIconButton(
-                            onClick = { ui.session?.let { shareState.show() } },
-                            tooltip = stringResource(R.string.share_logs),
-                        ) {
-                            Icon(Icons.Default.Share, contentDescription = stringResource(R.string.share_logs), tint = MaterialTheme.colorScheme.onSurface)
-                        }
-                    },
-                )
+                            }
+                            val share: () -> Unit = { if (ui.session != null) shareState.show() }
+                            if (isNarrowWindow()) {
+                                var open by remember { mutableStateOf(false) }
+                                SleuthIconMenu(
+                                    expanded = open,
+                                    onExpandedChange = { open = it },
+                                    items = persistentListOf(MochiItem(label = renameLabel), MochiItem(label = shareLabel)),
+                                    onItemClick = { if (it == 0) rename() else share() },
+                                ) {
+                                    SleuthIcon(Icons.Default.MoreVert, stringResource(R.string.more))
+                                }
+                            } else {
+                                InstrumentBarIconButton(onClick = rename, tooltip = renameLabel) {
+                                    SleuthIcon(Icons.Default.Edit, renameLabel)
+                                }
+                                InstrumentBarIconButton(onClick = share, tooltip = shareLabel) {
+                                    SleuthIcon(Icons.Default.Share, shareLabel)
+                                }
+                            }
+                        },
+                    )
+                }
             }
         },
     ) { padding ->
@@ -249,7 +266,12 @@ fun SessionDetailScreen(
                                         }
                                     } else null,
                                 )
-                                else -> LazyColumn(state = listState, modifier = Modifier.fillMaxSize()) {
+                                else -> LazyColumn(
+                                    flingBehavior = MochiScrollDefaults.flingBehavior(),
+                                    state = listState,
+                                    modifier = Modifier.fillMaxSize().mochiScrollIndicator(listState),
+                                    contentPadding = PaddingValues(vertical = 6.dp, horizontal = 4.dp),
+                                ) {
                                     items(
                                         count = ui.entries.size,
                                         key = { index -> ui.entries[index].seq },
@@ -271,8 +293,11 @@ fun SessionDetailScreen(
                     1 -> if (ui.crashes.isEmpty()) {
                         EmptyState(stringResource(R.string.crashes_empty), graphic = R.drawable.sleuth_crash)
                     } else {
+                        val pageList = rememberLazyListState()
                         LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
+                            flingBehavior = MochiScrollDefaults.flingBehavior(),
+                            state = pageList,
+                            modifier = Modifier.fillMaxSize().mochiScrollIndicator(pageList),
                             contentPadding = PaddingValues(12.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
@@ -289,8 +314,11 @@ fun SessionDetailScreen(
                     else -> if (ui.bookmarks.isEmpty()) {
                         EmptyState(stringResource(R.string.bookmarks_empty), graphic = R.drawable.sleuth_archive)
                     } else {
+                        val pageList = rememberLazyListState()
                         LazyColumn(
-                            modifier = Modifier.fillMaxSize(),
+                            flingBehavior = MochiScrollDefaults.flingBehavior(),
+                            state = pageList,
+                            modifier = Modifier.fillMaxSize().mochiScrollIndicator(pageList),
                             contentPadding = PaddingValues(12.dp),
                             verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
@@ -317,7 +345,7 @@ fun SessionDetailScreen(
                                             }
                                         },
                                         leading = {
-                                            Icon(Icons.Default.Bookmark, null, tint = MaterialTheme.colorScheme.primary)
+                                            SleuthIcon(Icons.Default.Bookmark, null, tint = MaterialTheme.colorScheme.primary)
                                         },
                                         chevron = true,
                                         modifier = Modifier.fillMaxWidth().semantics { contentDescription = jumpLabel },
@@ -333,38 +361,15 @@ fun SessionDetailScreen(
         SleuthToastHost(toast)
     }
 
-    if (showRename) {
-        SpringAlertDialog(
-            onDismissRequest = { showRename = false },
-            title = stringResource(R.string.session_rename),
-            actions = listOf(
-                MochiDialogAction(
-                    label = stringResource(R.string.close),
-                    role = MochiDialogActionRole.Cancel,
-                    onClick = { showRename = false },
-                ),
-                MochiDialogAction(
-                    label = stringResource(R.string.session_rename),
-                    role = MochiDialogActionRole.Primary,
-                    enabled = renameText.isNotBlank(),
-                    onClick = {
-                        val name = renameText
-                        if (name.isNotBlank()) {
-                            viewModel.rename(name)
-                            showRename = false
-                        }
-                    },
-                ),
-            ),
-            content = {
-                MochiDialogTextField(
-                    value = renameText,
-                    onValueChange = { renameText = it },
-                    placeholder = stringResource(R.string.session_rename_hint),
-                )
-            },
-        )
-    }
+    SleuthNameDialog(
+        visible = showRename,
+        title = stringResource(R.string.session_rename),
+        placeholder = stringResource(R.string.session_rename_hint),
+        value = renameText,
+        onValueChange = { renameText = it },
+        onDismiss = { showRename = false },
+        onConfirm = viewModel::rename,
+    )
 
     val shareFailedMsg = stringResource(R.string.share_failed)
     val saveFailedMsg = stringResource(R.string.save_failed)

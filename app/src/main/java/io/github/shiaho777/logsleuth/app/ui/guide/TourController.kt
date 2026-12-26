@@ -48,6 +48,8 @@ class TourController {
      * step can actually drive the UI it is explaining.
      */
     val actions = mutableMapOf<String, () -> Unit>()
+    internal var canSelectLogs: () -> Boolean = { false }
+    internal var canJumpLogs: () -> Boolean = { false }
 
     fun fire(key: String) = actions[key]?.invoke()
 

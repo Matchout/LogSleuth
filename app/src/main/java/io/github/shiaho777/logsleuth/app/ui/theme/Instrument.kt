@@ -1,11 +1,8 @@
 package io.github.shiaho777.logsleuth.app.ui.theme
 
-import ui.feice.mochi.basic.MochiSurface
-import androidx.compose.ui.graphics.RectangleShape
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
@@ -17,10 +14,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.material3.Icon
-import androidx.compose.material.icons.Icons
-import androidx.compose.ui.res.stringResource
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -28,30 +21,40 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.RectangleShape
+import androidx.compose.ui.graphics.isSpecified
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import io.github.shiaho777.logsleuth.app.R
-import ui.feice.mochi.basic.MochiHorizontalDivider
-import ui.feice.mochi.shape.MochiRoundedRectangle
-import androidx.compose.ui.semantics.contentDescription
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthIconButton
 import ui.feice.mochi.basic.MochiButtonDefaults
-import ui.feice.mochi.basic.MochiButtonStyle
-import ui.feice.mochi.basic.MochiIconButton
-import ui.feice.mochi.basic.MochiTooltip
+import ui.feice.mochi.basic.MochiSurface
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.effect.content.MochiBlurText
+import ui.feice.mochi.navigation.MochiBackButton
+import ui.feice.mochi.navigation.MochiTitleBar
+import ui.feice.mochi.shape.MochiRoundedRectangle
+import ui.feice.mochi.theme.LocalContentColor
 import ui.feice.mochi.theme.MochiDefaults
+import ui.feice.mochi.theme.MochiTheme
 
 @Composable
 internal fun sleuthGroupBackground(): Color = MochiDefaults.groupedBackground()
 
 @Composable
-internal fun sleuthCardColor(): Color = MaterialTheme.colorScheme.run {
-    if (surface.luminance() > 0.5f) surfaceContainerLowest else surfaceContainer
-}
+internal fun sleuthCardColor(): Color = MochiDefaults.groupedContainer()
 
 @Composable
 internal fun Modifier.instrumentSurface(): Modifier =
-    clip(MochiRoundedRectangle(26.dp)).background(sleuthCardColor())
+    clip(MaterialTheme.shapes.large).background(sleuthCardColor())
 
 @Composable
 internal fun InstrumentPanel(
@@ -60,7 +63,7 @@ internal fun InstrumentPanel(
 ) {
     MochiSurface(
         modifier = modifier,
-        shape = MochiRoundedRectangle(26.dp),
+        shape = MaterialTheme.shapes.large,
         color = sleuthCardColor(),
         contentColor = MaterialTheme.colorScheme.onSurface,
         content = content,
@@ -76,12 +79,27 @@ internal fun InstrumentCard(
     MochiSurface(
         onClick = onClick,
         modifier = modifier,
-        shape = MochiRoundedRectangle(26.dp),
+        shape = MaterialTheme.shapes.large,
         color = sleuthCardColor(),
         contentColor = MaterialTheme.colorScheme.onSurface,
     ) {
         Column(Modifier.fillMaxWidth(), content = content)
     }
+}
+
+@Composable
+internal fun SleuthIcon(
+    imageVector: ImageVector,
+    contentDescription: String?,
+    modifier: Modifier = Modifier,
+    tint: Color = LocalContentColor.current,
+) {
+    Image(
+        imageVector = imageVector,
+        contentDescription = contentDescription,
+        modifier = modifier.size(24.dp),
+        colorFilter = if (tint.isSpecified) ColorFilter.tint(tint) else null,
+    )
 }
 
 @Composable
@@ -110,83 +128,92 @@ internal fun SleuthMark(modifier: Modifier = Modifier) {
 }
 
 @Composable
+internal fun isNarrowWindow(): Boolean {
+    val density = LocalDensity.current
+    val width = LocalWindowInfo.current.containerSize.width
+    return with(density) { width.toDp() < 384.dp * fontScale.coerceAtLeast(1f) }
+}
+
+@Composable
+internal fun fitsMochiTitle(title: String): Boolean {
+    val density = LocalDensity.current
+    val width = LocalWindowInfo.current.containerSize.width
+    val inset = with(density) { (64.dp + MochiButtonDefaults.BarHorizontalPadding).roundToPx() * 2 }
+    val measurer = rememberTextMeasurer()
+    return measurer.measure(title, MochiTheme.textStyles.navTitle, softWrap = false).size.width <= width - inset
+}
+
+@Composable
 internal fun InstrumentTopBar(
     title: String,
     subtitle: String? = null,
     navigationIcon: (@Composable () -> Unit)? = null,
     actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
-    MochiSurface(modifier = Modifier.fillMaxWidth(), shape = RectangleShape, color = sleuthGroupBackground(), contentColor = MaterialTheme.colorScheme.onSurface) {
-        Column {
-            Row(
-                modifier = Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 64.dp)
-                    .padding(horizontal = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                if (navigationIcon != null) {
-                    navigationIcon()
-                }
-                Column(
-                    modifier = Modifier.weight(1f).padding(horizontal = 6.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    androidx.compose.material3.Text(
-                        text = title,
-                        style = MaterialTheme.typography.titleLarge,
+    if (actions == null && subtitle == null && fitsMochiTitle(title)) {
+        MochiTitleBar(
+            title = title,
+            navigationIcon = navigationIcon,
+            barHeight = 64.dp,
+            modifier = Modifier.semantics { heading() },
+        )
+        return
+    }
+    InstrumentTopBar(
+        title = {
+            Column(Modifier.semantics { heading() }) {
+                val hasTools = navigationIcon != null && actions != null
+                MochiBlurText(
+                    text = title,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    style = when {
+                        hasTools -> MaterialTheme.typography.titleMedium
+                        navigationIcon != null -> MaterialTheme.typography.titleLarge
+                        else -> MaterialTheme.typography.headlineSmall
+                    },
+                    maxLines = if (subtitle == null) 2 else 1,
+                    minFontScale = 0.9f,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                if (subtitle != null) {
+                    Text(
+                        subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                         maxLines = 1,
-                        overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                    )
-                    if (subtitle != null) {
-                        androidx.compose.material3.Text(
-                            text = subtitle,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                if (actions != null) {
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        content = actions,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
             }
-            MochiHorizontalDivider(
-                thickness = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-            )
-        }
-    }
+        },
+        navigationIcon = navigationIcon,
+        actions = actions,
+    )
 }
 
 @Composable
 internal fun InstrumentTopBar(
     title: @Composable () -> Unit,
-    navigationIcon: @Composable () -> Unit = {},
-    actions: @Composable RowScope.() -> Unit = {},
+    navigationIcon: (@Composable () -> Unit)? = null,
+    actions: (@Composable RowScope.() -> Unit)? = null,
 ) {
-    MochiSurface(modifier = Modifier.fillMaxWidth(), shape = RectangleShape, color = sleuthGroupBackground(), contentColor = MaterialTheme.colorScheme.onSurface) {
-        Column {
-            Row(
-                modifier = Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 56.dp)
-                    .padding(horizontal = 16.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Box(Modifier.weight(1f), contentAlignment = Alignment.CenterStart) { title() }
-                navigationIcon()
-                Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    actions()
-                }
-            }
-            MochiHorizontalDivider(
-                thickness = 0.5.dp,
-                color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f),
-            )
+    MochiSurface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RectangleShape,
+        color = sleuthGroupBackground(),
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().statusBarsPadding().heightIn(min = 64.dp)
+                .padding(start = if (navigationIcon == null) 16.dp else 4.dp, end = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            navigationIcon?.invoke()
+            Box(
+                Modifier.weight(1f).padding(start = if (navigationIcon == null) 0.dp else 4.dp, end = 6.dp),
+                contentAlignment = Alignment.CenterStart,
+            ) { title() }
+            actions?.invoke(this)
         }
     }
 }
@@ -198,33 +225,15 @@ internal fun InstrumentBarIconButton(
     enabled: Boolean = true,
     tooltip: String? = null,
     content: @Composable () -> Unit,
-) {
-    val button: @Composable (Modifier) -> Unit = { buttonModifier ->
-        MochiIconButton(
-            onClick = onClick,
-            modifier = buttonModifier,
-            enabled = enabled,
-            style = MochiButtonStyle.Tonal,
-            colors = MochiButtonDefaults.barColors(),
-            size = 48.dp,
-            content = content,
-        )
-    }
-    if (tooltip != null) {
-        MochiTooltip(text = tooltip, modifier = modifier) { button(Modifier) }
-    } else {
-        button(modifier)
-    }
-}
+) = SleuthIconButton(
+    onClick = onClick,
+    modifier = modifier,
+    enabled = enabled,
+    tooltip = tooltip,
+    content = content,
+)
 
 @Composable
 internal fun InstrumentBackButton(onClick: () -> Unit) {
-    InstrumentBarIconButton(onClick = onClick) {
-        androidx.compose.material3.Icon(
-            imageVector = androidx.compose.material.icons.Icons.AutoMirrored.Filled.ArrowBack,
-            contentDescription = androidx.compose.ui.res.stringResource(R.string.navigate_back),
-            tint = MaterialTheme.colorScheme.onSurface,
-            modifier = Modifier.size(22.dp),
-        )
-    }
+    MochiBackButton(modifier = Modifier.size(48.dp), onClick = onClick)
 }

@@ -1,8 +1,5 @@
 package io.github.shiaho777.logsleuth.app.ui.crashes
 
-import ui.feice.mochi.basic.rememberMochiToastState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -20,31 +17,28 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.BasicText
 import androidx.compose.foundation.text.selection.SelectionContainer
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.WrapText
 import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -63,26 +57,32 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.github.shiaho777.logsleuth.app.R
-import ui.feice.mochi.basic.MochiIconDropdown
-import ui.feice.mochi.basic.MochiItem
-import ui.feice.mochi.list.MochiListIconTile
-import ui.feice.mochi.shape.MochiRoundedRectangle
-import kotlinx.collections.immutable.toImmutableList
 import io.github.shiaho777.logsleuth.app.core.crashes.CrashSearchHit
 import io.github.shiaho777.logsleuth.app.core.crashes.CrashSearchSection
 import io.github.shiaho777.logsleuth.app.data.db.CrashEventEntity
 import io.github.shiaho777.logsleuth.app.ui.components.EmptyState
 import io.github.shiaho777.logsleuth.app.ui.components.LocalAppIconCache
-import io.github.shiaho777.logsleuth.app.ui.components.SearchInputBar
+import io.github.shiaho777.logsleuth.app.ui.components.SearchBarTransition
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthIconButton
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthIconMenu
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthToastHost
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthToggleIconButton
+import io.github.shiaho777.logsleuth.app.ui.components.sleuthScroll
+import io.github.shiaho777.logsleuth.app.ui.stream.SearchTopBar
+import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentBackButton
+import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentBarIconButton
 import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentPanel
 import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentTopBar
 import io.github.shiaho777.logsleuth.app.ui.theme.SleuthGraphic
+import io.github.shiaho777.logsleuth.app.ui.theme.SleuthIcon
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
-import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentBarIconButton
-import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentBackButton
-import io.github.shiaho777.logsleuth.app.ui.components.SleuthIconButton
-import io.github.shiaho777.logsleuth.app.ui.components.SleuthToggleIconButton
-import io.github.shiaho777.logsleuth.app.ui.components.SleuthToastHost
+import ui.feice.mochi.basic.MochiItem
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.basic.rememberMochiToastState
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.list.MochiListIconTile
+import ui.feice.mochi.shape.MochiRoundedRectangle
 
 @Composable
 fun CrashDetailsScreen(
@@ -123,93 +123,77 @@ fun CrashDetailsScreen(
     Box(Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
-            if (ui.searching) {
-                var input by remember { mutableStateOf(ui.searchQuery) }
-                Column(Modifier.statusBarsPadding().padding(horizontal = 12.dp)) {
-                    SearchInputBar(
+            SearchBarTransition(ui.searching) { searching ->
+                if (searching) {
+                    var input by remember { mutableStateOf(ui.searchQuery) }
+                    SearchTopBar(
                         query = input,
+                        hits = ui.searchHits.size,
+                        hitIndex = ui.searchHitIndex,
+                        pending = input != ui.searchQuery,
+                        caseSensitive = !ui.searchIgnoreCase,
+                        onCaseSensitiveChange = null,
                         label = stringResource(R.string.crash_search_log),
                         onQueryChange = {
                             input = it
                             viewModel.setQuery(it)
                         },
                         onClose = { viewModel.setSearching(false) },
-                        onSubmit = { viewModel.nextSearchHit(1) },
+                        onPrev = { viewModel.nextSearchHit(-1) },
+                        onNext = { viewModel.nextSearchHit(1) },
                     )
-                    if (input.isNotEmpty()) {
-                        val current = input == ui.searchQuery
-                        val canNavigate = current && ui.searchHits.isNotEmpty()
-                        Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Text(
-                                when {
-                                    !current -> stringResource(R.string.search_pending)
-                                    ui.searchHits.isEmpty() -> stringResource(R.string.search_no_hits)
-                                    else -> stringResource(R.string.search_position, ui.searchHitIndex + 1, ui.searchHits.size)
-                                },
-                                Modifier.weight(1f),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            SleuthIconButton(onClick = { viewModel.nextSearchHit(-1) }, enabled = canNavigate) {
-                                Icon(Icons.Default.KeyboardArrowUp, stringResource(R.string.search_prev))
-                            }
-                            SleuthIconButton(onClick = { viewModel.nextSearchHit(1) }, enabled = canNavigate) {
-                                Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.search_next))
-                            }
-                        }
-                    }
-                }
-            } else {
-                InstrumentTopBar(
-                    title = crash?.let { crashTypeLabel(it.type) } ?: stringResource(R.string.crash_details_title),
-                    navigationIcon = { InstrumentBackButton(onClick = onBack) },
-                    actions = {
-                        if (crash != null) {
-                            InstrumentBarIconButton(
-                                onClick = { viewModel.setSearching(true) },
-                                tooltip = stringResource(R.string.crash_search_log),
-                            ) {
-                                Icon(Icons.Default.Search, stringResource(R.string.crash_search_log), tint = MaterialTheme.colorScheme.onSurface)
-                            }
-                            InstrumentBarIconButton(
-                                onClick = {
-                                    viewModel.share { result ->
-                                        result.onFailure { scope.launch { toast.show(shareFailedMsg) } }
+                } else {
+                    InstrumentTopBar(
+                        title = crash?.let { crashTypeLabel(it.type) } ?: stringResource(R.string.crash_details_title),
+                        navigationIcon = { InstrumentBackButton(onClick = onBack) },
+                        actions = {
+                            if (crash != null) {
+                                InstrumentBarIconButton(
+                                    onClick = { viewModel.setSearching(true) },
+                                    tooltip = stringResource(R.string.crash_search_log),
+                                ) {
+                                    SleuthIcon(Icons.Default.Search, stringResource(R.string.crash_search_log), tint = MaterialTheme.colorScheme.onSurface)
+                                }
+                                InstrumentBarIconButton(
+                                    onClick = {
+                                        viewModel.share { result ->
+                                            result.onFailure { scope.launch { toast.show(shareFailedMsg) } }
+                                        }
+                                    },
+                                    tooltip = stringResource(R.string.share_logs),
+                                ) {
+                                    SleuthIcon(Icons.Default.Share, stringResource(R.string.share_logs), tint = MaterialTheme.colorScheme.onSurface)
+                                }
+                                val menuActions = buildList {
+                                    add(stringResource(R.string.crash_export_zip) to ({ zipLauncher.launch(viewModel.zipFileName()) }))
+                                    add(stringResource(R.string.crash_export_text) to ({ txtLauncher.launch(viewModel.txtFileName()) }))
+                                    if (!ui.isExample) {
+                                        if (crash.remoteEndpoint == null && crash.packageName != null) {
+                                            add(stringResource(R.string.crash_open_app) to ({ viewModel.openAppInfo() }))
+                                        }
+                                        add(stringResource(R.string.crash_open_channel) to ({ viewModel.openChannel() }))
+                                        if (crash.packageName != null) {
+                                            add(stringResource(if (ui.ignored) R.string.crash_unignore else R.string.crash_ignore) to ({
+                                                val message = if (ui.ignored) unignoredMsg else ignoredMsg
+                                                viewModel.toggleIgnore()
+                                                scope.launch { toast.show(message) }
+                                            }))
+                                        }
+                                        add(stringResource(R.string.delete) to ({ viewModel.delete(onBack) }))
                                     }
-                                },
-                                tooltip = stringResource(R.string.share_logs),
-                            ) {
-                                Icon(Icons.Default.Share, stringResource(R.string.share_logs), tint = MaterialTheme.colorScheme.onSurface)
-                            }
-                            val menuActions = buildList {
-                                add(stringResource(R.string.crash_export_zip) to ({ zipLauncher.launch(viewModel.zipFileName()) }))
-                                add(stringResource(R.string.crash_export_text) to ({ txtLauncher.launch(viewModel.txtFileName()) }))
-                                if (!ui.isExample) {
-                                    if (crash.remoteEndpoint == null && crash.packageName != null) {
-                                        add(stringResource(R.string.crash_open_app) to ({ viewModel.openAppInfo() }))
-                                    }
-                                    add(stringResource(R.string.crash_open_channel) to ({ viewModel.openChannel() }))
-                                    if (crash.packageName != null) {
-                                        add(stringResource(if (ui.ignored) R.string.crash_unignore else R.string.crash_ignore) to ({
-                                            val message = if (ui.ignored) unignoredMsg else ignoredMsg
-                                            viewModel.toggleIgnore()
-                                            scope.launch { toast.show(message) }
-                                        }))
-                                    }
-                                    add(stringResource(R.string.delete) to ({ viewModel.delete(onBack) }))
+                                }
+                                SleuthIconMenu(
+                                    expanded = menuOpen,
+                                    onExpandedChange = { menuOpen = it },
+                                    items = menuActions.map { MochiItem(label = it.first, destructive = it.first == stringResource(R.string.delete)) }.toImmutableList(),
+                                    onItemClick = { index -> menuActions.getOrNull(index)?.second?.invoke() },
+                                ) {
+                                    SleuthIcon(Icons.Default.MoreVert, stringResource(R.string.more), tint = MaterialTheme.colorScheme.onSurface)
                                 }
                             }
-                            MochiIconDropdown(
-                                expanded = menuOpen,
-                                onExpandedChange = { menuOpen = it },
-                                items = menuActions.map { MochiItem(label = it.first, destructive = it.first == stringResource(R.string.delete)) }.toImmutableList(),
-                                onItemClick = { index -> menuActions.getOrNull(index)?.second?.invoke() },
-                            ) {
-                                Icon(Icons.Default.MoreVert, stringResource(R.string.more), tint = MaterialTheme.colorScheme.onSurface)
-                            }
-                        }
-                    },
-                )
+                        },
+                    )
+                }
             }
         },
     ) { padding ->
@@ -224,7 +208,7 @@ fun CrashDetailsScreen(
         val currentHit = ui.searchHits.getOrNull(ui.searchHitIndex)
         Box(Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding(), contentAlignment = Alignment.TopCenter) {
             Column(
-                Modifier.widthIn(max = 840.dp).fillMaxSize().verticalScroll(rememberScrollState())
+                Modifier.widthIn(max = 840.dp).fillMaxSize().sleuthScroll()
                     .padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
@@ -244,14 +228,14 @@ fun CrashDetailsScreen(
                         onCheckedChange = viewModel::setWrap,
                         tooltip = stringResource(R.string.crash_wrap),
                     ) {
-                        Icon(Icons.AutoMirrored.Filled.WrapText, stringResource(R.string.crash_wrap))
+                        SleuthIcon(Icons.AutoMirrored.Filled.WrapText, stringResource(R.string.crash_wrap))
                     }
                     SleuthIconButton(
                         onClick = viewModel::copyStack,
                         tonal = true,
                         tooltip = stringResource(R.string.copy),
                     ) {
-                        Icon(Icons.Default.ContentCopy, stringResource(R.string.copy))
+                        SleuthIcon(Icons.Default.ContentCopy, stringResource(R.string.copy))
                     }
                 }
                 CrashLogText(
@@ -316,7 +300,7 @@ private fun CrashIdentity(crash: CrashEventEntity) {
                 Text(
                     DateUtils.formatDateTime(
                         LocalContext.current, crash.time,
-                        DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_YEAR,
+                        DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_ABBREV_MONTH,
                     ),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -349,15 +333,19 @@ private fun CrashLogText(
     val hScroll = rememberScrollState()
     InstrumentPanel(Modifier.fillMaxWidth()) {
         SelectionContainer(Modifier.fillMaxWidth().padding(12.dp)) {
-            Text(
+            BasicText(
                 text = highlighted(text, ranges, currentRange),
-                fontFamily = FontFamily.Monospace,
-                fontSize = fontSize,
+                style = MaterialTheme.typography.bodyMedium.copy(
+                    color = MaterialTheme.colorScheme.onSurface,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = fontSize,
+                    lineHeight = fontSize * 1.45f,
+                ),
                 softWrap = wrap,
                 overflow = TextOverflow.Visible,
                 onTextLayout = { layout = it },
                 modifier = Modifier
-                    .then(if (wrap) Modifier.fillMaxWidth() else Modifier.horizontalScroll(hScroll))
+                    .then(if (wrap) Modifier.fillMaxWidth() else Modifier.horizontalScroll(hScroll, flingBehavior = MochiScrollDefaults.flingBehavior()))
                     .bringIntoViewRequester(requester),
             )
         }

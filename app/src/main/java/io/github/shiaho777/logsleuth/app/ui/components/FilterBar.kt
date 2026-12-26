@@ -1,40 +1,29 @@
 package io.github.shiaho777.logsleuth.app.ui.components
 
-import ui.feice.mochi.basic.MochiSurface
-import ui.feice.mochi.basic.MochiItem
-import ui.feice.mochi.basic.MochiDropdownDefaults
-import ui.feice.mochi.basic.MochiDropdown
-import kotlinx.collections.immutable.toImmutableList
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -49,10 +38,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -60,27 +52,36 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import io.github.shiaho777.logsleuth.app.R
 import io.github.shiaho777.logsleuth.app.core.apps.AppChoice
-import io.github.shiaho777.logsleuth.app.core.filter.LogFilter
 import io.github.shiaho777.logsleuth.app.core.filter.CompiledFilter
+import io.github.shiaho777.logsleuth.app.core.filter.LogFilter
 import io.github.shiaho777.logsleuth.app.core.filter.andAbove
 import io.github.shiaho777.logsleuth.app.core.logcat.LogLevel
 import io.github.shiaho777.logsleuth.app.ui.guide.LocalTourController
 import io.github.shiaho777.logsleuth.app.ui.guide.tourTarget
+import io.github.shiaho777.logsleuth.app.ui.theme.SleuthIcon
 import io.github.shiaho777.logsleuth.app.ui.theme.SleuthMotion
 import io.github.shiaho777.logsleuth.app.ui.theme.sleuthCardColor
+import kotlinx.collections.immutable.toImmutableList
 import ui.feice.mochi.basic.MochiButtonStyle
 import ui.feice.mochi.basic.MochiChip
-import ui.feice.mochi.basic.MochiDialogTextField
+import ui.feice.mochi.basic.MochiChipDefaults
+import ui.feice.mochi.basic.MochiDropdown
+import ui.feice.mochi.basic.MochiDropdownDefaults
 import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.basic.MochiItem
+import ui.feice.mochi.basic.MochiLazySheetScaffold
+import ui.feice.mochi.basic.MochiRadioButton
 import ui.feice.mochi.basic.MochiRemovableChip
+import ui.feice.mochi.basic.MochiSheetHeader
+import ui.feice.mochi.basic.MochiSurface
 import ui.feice.mochi.basic.MochiTextField
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.effect.mask.mochiScrollFadeMask
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.effect.scroll.mochiScrollIndicator
 import ui.feice.mochi.list.MochiListDefaults
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.shape.MochiRoundedRectangle
-import ui.feice.mochi.basic.MochiDialogAction
-import ui.feice.mochi.basic.MochiDialogActionRole
-import ui.feice.mochi.basic.MochiSwitch
-import androidx.compose.foundation.layout.Spacer
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -96,7 +97,8 @@ fun FilterBar(
     onManageFilters: (() -> Unit)? = null,
 ) {
     var expanded by rememberSaveable { mutableStateOf(false) }
-    var showSaveDialog by remember { mutableStateOf(false) }
+    var showSaveDialog by rememberSaveable { mutableStateOf(false) }
+    var presetName by rememberSaveable { mutableStateOf("") }
     var showAppPicker by remember { mutableStateOf(false) }
     val haptic = LocalHapticFeedback.current
     val focus = LocalFocusManager.current
@@ -135,11 +137,36 @@ fun FilterBar(
         listOf(filter.query, filter.tagQuery, filter.excludeQuery).map { filter.useRegex && CompiledFilter.isInvalidRegex(it) }
     }
     val activeRules = remember(presets) { presets.filter { it.enabled && it.hasConstraint } }
+    val fields = if (expanded) emptyList() else listOf(
+        FilterSummaryField(R.string.filter_include_short, filter.query) { editFilter(filter.copy(query = "")) },
+        FilterSummaryField(R.string.filter_tag, filter.tagQuery) { editFilter(filter.copy(tagQuery = "")) },
+        FilterSummaryField(R.string.filter_exclude, filter.excludeQuery) { editFilter(filter.copy(excludeQuery = "")) },
+        FilterSummaryField(R.string.filter_pid, filter.pid) { editFilter(filter.copy(pid = "")) },
+        FilterSummaryField(R.string.filter_tid, filter.tid) { editFilter(filter.copy(tid = "")) },
+        FilterSummaryField(R.string.filter_uid, filter.uid) { editFilter(filter.copy(uid = "")) },
+    ).filter { it.value.isNotBlank() }
     BoxWithConstraints(
         Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 4.dp),
     ) {
+        val fontScale = LocalDensity.current.fontScale.coerceAtLeast(1f)
+        val saveWithPresets = presets.isNotEmpty() && maxWidth < 256.dp * fontScale + 48.dp
+        val saveSpace = if (expanded && !saveWithPresets) 48.dp else 0.dp
+        val shortLabels = maxWidth < 256.dp * fontScale + saveSpace
+        val sideBySide = maxWidth >= 624.dp * fontScale
+        val saveButton: @Composable () -> Unit = {
+            val saveLabel = stringResource(R.string.filter_save_preset)
+            SleuthIconButton(
+                onClick = {
+                    presetName = ""
+                    showSaveDialog = true
+                },
+                tooltip = saveLabel,
+            ) {
+                SleuthIcon(Icons.Default.Save, contentDescription = saveLabel)
+            }
+        }
         val formHeight = if (constraints.hasBoundedHeight) {
-            (maxHeight * 0.58f).coerceIn(88.dp, 340.dp)
+            (maxHeight * 0.48f).coerceIn(88.dp, 320.dp)
         } else {
             340.dp
         }
@@ -153,29 +180,56 @@ fun FilterBar(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
-                    Row(
-                        modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                    val chipScroll = rememberLazyListState()
+                    LazyRow(
+                        state = chipScroll,
+                        flingBehavior = MochiScrollDefaults.flingBehavior(),
+                        modifier = Modifier.weight(1f).mochiScrollFadeMask(chipScroll, vertical = false),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        LevelDropdown(filter = filter, onChange = ::editFilter)
-                        MochiChip(
-                            label = appLabel ?: stringResource(R.string.app_filter_all),
-                            selected = selectedPackage != null,
-                            onClick = { showAppPicker = true },
-                            modifier = Modifier.widthIn(max = 140.dp),
-                            colors = sleuthChipColors(),
-                        )
-                        if (onManageFilters != null) {
+                        item(key = "levels") {
+                            LevelDropdown(filter = filter, shortLabel = shortLabels, onChange = ::editFilter)
+                        }
+                        item(key = "apps") {
                             MochiChip(
-                                label = stringResource(R.string.filter_manage),
-                                selected = presets.any { it.enabled },
-                                onClick = onManageFilters,
+                                label = appLabel ?: stringResource(if (shortLabels) R.string.app_filter_short else R.string.app_filter_all),
+                                selected = selectedPackage != null,
+                                showCheck = selectedPackage != null,
+                                onClick = { showAppPicker = true },
+                                modifier = Modifier.widthIn(max = 140.dp),
                                 colors = sleuthChipColors(),
                             )
                         }
+                        if (onManageFilters != null) {
+                            item(key = "rules") {
+                                MochiChip(
+                                    label = stringResource(R.string.filter_manage),
+                                    selected = activeRules.isNotEmpty(),
+                                    showCheck = activeRules.isNotEmpty(),
+                                    onClick = onManageFilters,
+                                    colors = sleuthChipColors(),
+                                )
+                            }
+                        }
+                        if (!expanded && regexInvalid) {
+                            item(key = "invalid") {
+                                SleuthTextButton(onClick = { expanded = true }) {
+                                    Text(stringResource(R.string.filter_regex_invalid), color = colors.error)
+                                }
+                            }
+                        }
+                        items(fields, key = { "field/${it.label}" }) { field ->
+                            FilterSummaryChip(field, Modifier.animateItem(
+                                fadeInSpec = SleuthMotion.fastEffectsSpec(), placementSpec = SleuthMotion.fastSpatialSpec(),
+                                fadeOutSpec = SleuthMotion.fastEffectsSpec(),
+                            ))
+                        }
                     }
-                    val expandLabel = stringResource(R.string.filter_expand)
+                    AnimatedVisibility(visible = expanded && !saveWithPresets) { saveButton() }
+                    val expandLabel = stringResource(
+                        if (regexInvalid && !expanded) R.string.filter_regex_invalid else R.string.filter_expand,
+                    )
                     val expandState = stringResource(if (expanded) R.string.filter_state_expanded else R.string.filter_state_collapsed)
                     MochiIconButton(
                         onClick = {
@@ -197,71 +251,61 @@ fun FilterBar(
                             animationSpec = SleuthMotion.fastSpatialSpec(),
                             label = "chevron",
                         )
-                        Icon(
+                        SleuthIcon(
                             Icons.Default.ExpandMore,
                             contentDescription = null,
                             modifier = Modifier.graphicsLayer { rotationZ = chevron.value },
-                            tint = if (expanded) colors.primary else colors.onSurfaceVariant,
+                            tint = when {
+                                regexInvalid -> colors.error
+                                expanded || fields.isNotEmpty() -> colors.primary
+                                else -> colors.onSurfaceVariant
+                            },
                         )
                     }
                 }
 
-                val fields = if (expanded) emptyList() else listOf(
-                    FilterSummaryField(R.string.filter_include_short, filter.query) { editFilter(filter.copy(query = "")) },
-                    FilterSummaryField(R.string.filter_tag, filter.tagQuery) { editFilter(filter.copy(tagQuery = "")) },
-                    FilterSummaryField(R.string.filter_exclude, filter.excludeQuery) { editFilter(filter.copy(excludeQuery = "")) },
-                    FilterSummaryField(R.string.filter_pid, filter.pid) { editFilter(filter.copy(pid = "")) },
-                    FilterSummaryField(R.string.filter_tid, filter.tid) { editFilter(filter.copy(tid = "")) },
-                    FilterSummaryField(R.string.filter_uid, filter.uid) { editFilter(filter.copy(uid = "")) },
-                ).filter { it.value.isNotBlank() }
                 AnimatedVisibility(
-                    visible = fields.isNotEmpty() || (!expanded && regexInvalid) || presets.isNotEmpty(),
+                    visible = expanded && presets.isNotEmpty(),
                     enter = SleuthMotion.expand(), exit = SleuthMotion.collapse(),
                 ) {
-                    LazyRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (!expanded && regexInvalid) {
-                            item(key = "invalid") {
-                                SleuthTextButton(onClick = { expanded = true }) {
-                                    Text(stringResource(R.string.filter_regex_invalid), color = colors.error)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        val presetScroll = rememberLazyListState()
+                        LazyRow(
+                            state = presetScroll,
+                            flingBehavior = MochiScrollDefaults.flingBehavior(),
+                            modifier = Modifier.weight(1f).mochiScrollFadeMask(presetScroll, vertical = false),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            if (onDisableRule != null) {
+                                items(activeRules, key = { "rule/${it.id}" }) { rule ->
+                                    val kind = stringResource(if (rule.including) R.string.filter_including else R.string.filter_excluding)
+                                    MochiRemovableChip(
+                                        label = stringResource(R.string.filter_rule_chip, kind, rule.name),
+                                        onRemove = {
+                                            haptic.performHapticFeedback(HapticFeedbackType.ToggleOff)
+                                            onDisableRule(rule)
+                                        },
+                                        removeDescription = stringResource(R.string.filter_rule_off, rule.name),
+                                        modifier = Modifier.widthIn(max = 220.dp),
+                                    )
                                 }
                             }
-                        }
-                        items(fields, key = { "field/${it.label}" }) { field ->
-                            FilterSummaryChip(field, Modifier.animateItem(
-                                fadeInSpec = SleuthMotion.fastEffectsSpec(), placementSpec = SleuthMotion.fastSpatialSpec(),
-                                fadeOutSpec = SleuthMotion.fastEffectsSpec(),
-                            ))
-                        }
-                        if (onDisableRule != null) {
-                            items(activeRules, key = { "rule/${it.id}" }) { rule ->
-                                val kind = stringResource(if (rule.including) R.string.filter_including else R.string.filter_excluding)
-                                MochiRemovableChip(
-                                    label = stringResource(R.string.filter_rule_chip, kind, rule.name),
-                                    onRemove = {
-                                        haptic.performHapticFeedback(HapticFeedbackType.ToggleOff)
-                                        onDisableRule(rule)
+                            items(presets, key = { "preset/${it.id}" }) { preset ->
+                                MochiChip(
+                                    label = preset.name,
+                                    selected = preset.id != 0L && preset.id == filter.id,
+                                    onClick = {
+                                        if (preset.id != filter.id) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                        onApplyPreset(preset)
                                     },
-                                    removeDescription = stringResource(R.string.filter_rule_off, rule.name),
                                     modifier = Modifier.widthIn(max = 220.dp),
+                                    colors = sleuthChipColors(),
                                 )
                             }
                         }
-                        items(presets, key = { "preset/${it.id}" }) { preset ->
-                            MochiChip(
-                                label = preset.name,
-                                selected = preset.id != 0L && preset.id == filter.id,
-                                onClick = {
-                                    if (preset.id != filter.id) haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                                    onApplyPreset(preset)
-                                },
-                                modifier = Modifier.widthIn(max = 150.dp),
-                                colors = sleuthChipColors(),
-                            )
-                        }
+                        if (saveWithPresets) saveButton()
                     }
                 }
 
@@ -273,91 +317,71 @@ fun FilterBar(
                     Column(
                         Modifier.fillMaxWidth().heightIn(max = formHeight)
                             .tourTarget("filterFields")
-                            .verticalScroll(rememberScrollState())
+                            .sleuthScroll()
                             .padding(horizontal = 12.dp, vertical = 6.dp),
                         verticalArrangement = Arrangement.spacedBy(6.dp),
                     ) {
-                        FilterTextField(
-                            value = filter.query,
-                            onValueChange = { editFilter(filter.copy(query = it)) },
-                            label = stringResource(R.string.filter_query),
-                            isError = regexErrors[0],
-                            supportingText = if (regexErrors[0]) {
-                                stringResource(R.string.filter_regex_invalid)
-                            } else if (!filter.useRegex) {
-                                stringResource(R.string.filter_query_multi_hint)
-                            } else {
-                                null
-                            },
-                        )
-                        FilterTextField(
-                            value = filter.tagQuery,
-                            onValueChange = { editFilter(filter.copy(tagQuery = it)) },
-                            label = stringResource(R.string.filter_tag),
-                            isError = regexErrors[1],
-                            supportingText = if (regexErrors[1]) {
-                                stringResource(R.string.filter_regex_invalid)
-                            } else if (!filter.useRegex) {
-                                stringResource(R.string.filter_tag_empty_hint)
-                            } else {
-                                null
-                            },
-                        )
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            MochiSwitch(
-                                checked = filter.tagExact,
-                                onCheckedChange = {
-                                    haptic.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
-                                    editFilter(filter.copy(tagExact = it))
-                                },
-                            )
-                            Text(
-                                stringResource(R.string.filter_tag_exact),
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(start = 8.dp),
-                            )
-                        }
-                        FilterTextField(
-                            value = filter.excludeQuery,
-                            onValueChange = { editFilter(filter.copy(excludeQuery = it)) },
-                            label = stringResource(R.string.filter_exclude),
-                            isError = regexErrors[2],
-                            supportingText = if (regexErrors[2]) {
-                                stringResource(R.string.filter_regex_invalid)
-                            } else {
-                                null
-                            },
-                        )
-                        // A saved rule with a broken pattern is parked by the
-                        // stack; say so here instead of letting the user wonder
-                        // why the rule "does nothing".
-                        if (regexInvalid) {
-                            Text(
-                                stringResource(R.string.filter_regex_invalid),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                        }
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            MochiSwitch(
-                                checked = filter.useRegex,
-                                onCheckedChange = {
-                                    haptic.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
-                                    editFilter(filter.copy(useRegex = it))
-                                },
-                            )
-                            Text(
-                                stringResource(R.string.filter_regex),
-                                style = MaterialTheme.typography.bodyMedium,
-                                modifier = Modifier.padding(start = 8.dp),
-                            )
-                            androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
-                            SleuthTextButton(onClick = { showSaveDialog = true }) {
-                                Icon(
-                                    Icons.Default.Save,
-                                    contentDescription = stringResource(R.string.filter_save_preset),
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                            maxItemsInEachRow = if (sideBySide) 3 else 1,
+                        ) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                FilterTextField(
+                                    value = filter.query,
+                                    onValueChange = { editFilter(filter.copy(query = it)) },
+                                    label = stringResource(R.string.filter_query),
+                                    placeholder = stringResource(R.string.filter_include_short),
+                                    isError = regexErrors[0],
+                                    supportingText = if (regexErrors[0]) {
+                                        stringResource(R.string.filter_regex_invalid)
+                                    } else if (filter.useRegex) {
+                                        stringResource(R.string.filter_query)
+                                    } else {
+                                        stringResource(R.string.filter_query_multi_hint)
+                                    },
                                 )
-                                Text(stringResource(R.string.filter_save_preset))
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                FilterTextField(
+                                    value = filter.tagQuery,
+                                    onValueChange = { editFilter(filter.copy(tagQuery = it)) },
+                                    label = stringResource(R.string.filter_tag),
+                                    isError = regexErrors[1],
+                                    supportingText = if (regexErrors[1]) {
+                                        stringResource(R.string.filter_regex_invalid)
+                                    } else if (!filter.useRegex) {
+                                        stringResource(R.string.filter_tag_empty_hint)
+                                    } else {
+                                        null
+                                    },
+                                )
+                                RuleToggle(R.string.filter_tag_exact, filter.tagExact) { editFilter(filter.copy(tagExact = it)) }
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                FilterTextField(
+                                    value = filter.excludeQuery,
+                                    onValueChange = { editFilter(filter.copy(excludeQuery = it)) },
+                                    label = stringResource(R.string.filter_exclude),
+                                    isError = regexErrors[2],
+                                    supportingText = if (regexErrors[2]) {
+                                        stringResource(R.string.filter_regex_invalid)
+                                    } else {
+                                        null
+                                    },
+                                )
+                                // A saved rule with a broken pattern is parked by the
+                                // stack; say so here instead of letting the user wonder
+                                // why the rule "does nothing".
+                                if (regexInvalid) {
+                                    Text(
+                                        stringResource(R.string.filter_regex_invalid),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.error,
+                                    )
+                                }
+                                RuleToggle(R.string.filter_regex, filter.useRegex) { editFilter(filter.copy(useRegex = it)) }
                             }
                         }
                     }
@@ -366,15 +390,16 @@ fun FilterBar(
         }
     }
 
-    if (showSaveDialog) {
-        SavePresetDialog(
-            onDismiss = { showSaveDialog = false },
-            onSave = { name ->
-                onSavePreset(name)
-                showSaveDialog = false
-            },
-        )
-    }
+    SleuthNameDialog(
+        visible = showSaveDialog,
+        title = stringResource(R.string.filter_save_preset),
+        placeholder = stringResource(R.string.filter_preset_name),
+        value = presetName,
+        onValueChange = { presetName = it },
+        onDismiss = { showSaveDialog = false },
+        onConfirm = { onSavePreset(it.trim()) },
+        confirmLabel = stringResource(R.string.save),
+    )
     if (showAppPicker) {
         AppPickerDialog(
             apps = apps,
@@ -426,11 +451,11 @@ private fun FilterSummaryChip(field: FilterSummaryField, modifier: Modifier = Mo
 }
 
 @Composable
-private fun LevelDropdown(filter: LogFilter, onChange: (LogFilter) -> Unit, modifier: Modifier = Modifier) {
+private fun LevelDropdown(filter: LogFilter, shortLabel: Boolean, onChange: (LogFilter) -> Unit, modifier: Modifier = Modifier) {
     var open by remember { mutableStateOf(false) }
     val selected = filter.effectiveLevels
     val haptic = LocalHapticFeedback.current
-    val label = levelSetLabel(selected)
+    val label = if (shortLabel && filter.admitsAllLevels) stringResource(R.string.filter_levels_short) else levelSetLabel(selected)
     val cs = MaterialTheme.colorScheme
     val active = !filter.admitsAllLevels
     val items = LogLevel.entries.map { level ->
@@ -454,19 +479,17 @@ private fun LevelDropdown(filter: LogFilter, onChange: (LogFilter) -> Unit, modi
         modifier = modifier,
         selectedIndex = -1,
         menuWidth = 220.dp,
+        behavior = sleuthMenuBehavior,
         colors = MochiDropdownDefaults.dropdownColors(
-            buttonColor = if (active) {
-                cs.primary.copy(alpha = 0.14f).compositeOver(sleuthCardColor())
-            } else {
-                cs.surfaceContainerHighest
-            },
-            buttonContentColor = if (active) cs.primary else cs.onSurface,
+            buttonColor = if (active) cs.secondaryContainer else cs.surfaceContainerHighest,
+            buttonContentColor = if (active) cs.onSecondaryContainer else cs.onSurfaceVariant,
+            panelColor = cs.surfaceContainerHigh,
         ),
-        buttonPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
-        buttonMinHeight = 40.dp,
-        buttonCornerRadius = 20.dp,
+        buttonPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+        buttonMinHeight = MochiChipDefaults.Height,
+        buttonCornerRadius = MochiChipDefaults.Height / 2,
         buttonContent = {
-            Text(label, maxLines = 1)
+            Text(label, style = MaterialTheme.typography.labelLarge, color = if (active) cs.onSecondaryContainer else cs.onSurfaceVariant, maxLines = 1)
         },
     )
 }
@@ -496,48 +519,20 @@ private fun FilterTextField(
     value: String,
     onValueChange: (String) -> Unit,
     label: String,
+    placeholder: String = label,
     isError: Boolean = false,
     supportingText: String? = null,
 ) {
     MochiTextField(
         value = value,
         onValueChange = onValueChange,
-        placeholder = label,
+        placeholder = placeholder,
         error = if (isError) supportingText else null,
         supportingText = if (!isError) supportingText else null,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done),
         textStyle = MaterialTheme.typography.bodyMedium,
         colors = sleuthFieldColors(),
         modifier = Modifier.fillMaxWidth().semantics { contentDescription = label },
-    )
-}
-
-@Composable
-private fun SavePresetDialog(onDismiss: () -> Unit, onSave: (String) -> Unit) {
-    var name by remember { mutableStateOf("") }
-    SpringAlertDialog(
-        onDismissRequest = onDismiss,
-        title = stringResource(R.string.filter_save_preset),
-        actions = listOf(
-            MochiDialogAction(
-                label = stringResource(R.string.cancel),
-                role = MochiDialogActionRole.Cancel,
-                onClick = onDismiss,
-            ),
-            MochiDialogAction(
-                label = stringResource(R.string.save),
-                role = MochiDialogActionRole.Primary,
-                enabled = name.isNotBlank(),
-                onClick = { if (name.isNotBlank()) onSave(name.trim()) },
-            ),
-        ),
-        content = {
-            MochiDialogTextField(
-                value = name,
-                onValueChange = { name = it },
-                placeholder = stringResource(R.string.filter_preset_name),
-            )
-        },
     )
 }
 
@@ -557,66 +552,78 @@ internal fun AppPickerDialog(
             it.label.contains(query, true) || it.packageName.contains(query, true)
         }
     }
-    SpringAlertDialog(
-        onDismissRequest = onDismiss,
-        title = title,
-        actions = listOf(
-            MochiDialogAction(
-                label = stringResource(R.string.close),
-                role = MochiDialogActionRole.Cancel,
-                onClick = onDismiss,
-            ),
-        ),
-        content = { close ->
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SearchField(
-                    query = search,
-                    label = stringResource(R.string.report_search_apps),
-                    onQueryChange = { search = it },
-                )
-                LazyColumn(
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 260.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp),
-                ) {
-                    if (allowAllApps) {
-                        item(key = "all") {
-                            AppPickerRow(stringResource(R.string.app_filter_all), null, current == null) {
-                                close { onSelect(null) }
-                            }
-                        }
-                    }
-                    if (shown.isEmpty()) {
-                        item {
-                            Text(
-                                stringResource(if (search.isBlank()) R.string.report_no_apps else R.string.report_no_matches),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                modifier = Modifier.padding(12.dp),
-                            )
-                        }
-                    }
-                    items(shown.size, key = { shown[it].packageName }) { index ->
-                        val app = shown[index]
-                        AppPickerRow(app.label, app.packageName, current == app.packageName) {
-                            close { onSelect(app.packageName) }
-                        }
+    SpringBottomSheet(onDismissRequest = onDismiss, skipPartiallyExpanded = true) { close ->
+        val listState = rememberLazyListState()
+        MochiLazySheetScaffold(
+            listState = listState,
+            modifier = Modifier.weight(1f, fill = false).mochiScrollIndicator(listState),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            header = {
+                Column {
+                    MochiSheetHeader(
+                        title = title,
+                        actions = {
+                            SleuthTextButton(onClick = { close(onDismiss) }) { Text(stringResource(R.string.close)) }
+                        },
+                    )
+                    SearchField(
+                        query = search,
+                        label = stringResource(R.string.report_search_apps),
+                        onQueryChange = {
+                            search = it
+                            listState.requestScrollToItem(0)
+                        },
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                }
+            },
+        ) {
+            if (allowAllApps) {
+                item(key = "all") {
+                    AppPickerRow(stringResource(R.string.app_filter_all), null, current == null) {
+                        close { onSelect(null) }
                     }
                 }
             }
-        },
-    )
+            if (shown.isEmpty()) {
+                item {
+                    Text(
+                        stringResource(if (search.isBlank()) R.string.report_no_apps else R.string.report_no_matches),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(12.dp),
+                    )
+                }
+            }
+            items(shown.size, key = { shown[it].packageName }) { index ->
+                val app = shown[index]
+                AppPickerRow(app.label, app.packageName, current == app.packageName) {
+                    close { onSelect(app.packageName) }
+                }
+            }
+        }
+    }
 }
 
 @Composable
 private fun AppPickerRow(label: String, detail: String?, selected: Boolean, onClick: () -> Unit) {
+    val colors = MaterialTheme.colorScheme
+    val background by animateColorAsState(
+        if (selected) colors.primary.copy(alpha = 0.12f).compositeOver(colors.surfaceContainer) else Color.Transparent,
+        SleuthMotion.fastEffectsSpec(),
+        label = "pickerRow",
+    )
     MochiListRow(
         title = label,
         subtitle = detail,
-        checked = selected,
+        selected = selected,
+        role = Role.RadioButton,
         onClick = onClick,
-        modifier = Modifier.fillMaxWidth().clip(MochiRoundedRectangle(16.dp)).background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f) else Color.Transparent),
-        colors = MochiListDefaults.colors(
-            container = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f) else Color.Transparent,
-        ),
+        trailing = {
+            MochiRadioButton(selected, onClick = null, modifier = Modifier.clearAndSetSemantics {})
+        },
+        modifier = Modifier.fillMaxWidth().clip(MaterialTheme.shapes.medium).background(background),
+        colors = MochiListDefaults.colors(container = background),
     )
 }

@@ -1,8 +1,7 @@
 package io.github.shiaho777.logsleuth.app.ui.stream
 
-import ui.feice.mochi.basic.rememberMochiToastState
-import ui.feice.mochi.basic.MochiToastState
 import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.animateScrollBy
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
@@ -23,10 +22,10 @@ import androidx.compose.material.icons.filled.Save
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
@@ -38,7 +37,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -49,34 +47,40 @@ import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.github.shiaho777.logsleuth.app.R
-import io.github.shiaho777.logsleuth.app.ui.theme.instrumentSurface
-import io.github.shiaho777.logsleuth.app.core.logcat.formatVisible
-import io.github.shiaho777.logsleuth.app.core.text.ClipboardGuard
-import io.github.shiaho777.logsleuth.app.ui.components.LocalAppIconCache
-import io.github.shiaho777.logsleuth.app.ui.components.LocalLogRowPrefs
 import io.github.shiaho777.logsleuth.app.core.apps.AppLogGroup
 import io.github.shiaho777.logsleuth.app.core.filter.LogFilter
 import io.github.shiaho777.logsleuth.app.core.logcat.LogcatEngine
 import io.github.shiaho777.logsleuth.app.core.logcat.LogcatEntry
+import io.github.shiaho777.logsleuth.app.core.logcat.formatVisible
+import io.github.shiaho777.logsleuth.app.core.text.ClipboardGuard
 import io.github.shiaho777.logsleuth.app.ui.components.EmptyFilterActions
 import io.github.shiaho777.logsleuth.app.ui.components.EmptyState
 import io.github.shiaho777.logsleuth.app.ui.components.FilterBar
-import io.github.shiaho777.logsleuth.app.ui.guide.LocalTourController
-import io.github.shiaho777.logsleuth.app.ui.guide.tourTarget
-import io.github.shiaho777.logsleuth.app.ui.filters.FilterEditorDialog
+import io.github.shiaho777.logsleuth.app.ui.components.LocalAppIconCache
+import io.github.shiaho777.logsleuth.app.ui.components.LocalLogRowPrefs
 import io.github.shiaho777.logsleuth.app.ui.components.LogEntryDetail
 import io.github.shiaho777.logsleuth.app.ui.components.LogRow
 import io.github.shiaho777.logsleuth.app.ui.components.LogScopeDialog
 import io.github.shiaho777.logsleuth.app.ui.components.NoAccessState
-import io.github.shiaho777.logsleuth.app.ui.navigation.Routes
-import kotlinx.coroutines.launch
+import io.github.shiaho777.logsleuth.app.ui.components.SearchBarTransition
 import io.github.shiaho777.logsleuth.app.ui.components.SleuthTextButton
-import androidx.compose.ui.semantics.semantics
 import io.github.shiaho777.logsleuth.app.ui.components.SleuthToastHost
+import io.github.shiaho777.logsleuth.app.ui.filters.FilterEditorDialog
+import io.github.shiaho777.logsleuth.app.ui.guide.LocalTourController
+import io.github.shiaho777.logsleuth.app.ui.guide.tourTarget
+import io.github.shiaho777.logsleuth.app.ui.navigation.Routes
+import io.github.shiaho777.logsleuth.app.ui.theme.SleuthMotion
+import io.github.shiaho777.logsleuth.app.ui.theme.instrumentSurface
+import kotlinx.coroutines.launch
+import ui.feice.mochi.basic.MochiToastState
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.basic.rememberMochiToastState
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -211,6 +215,8 @@ fun StreamScreen(
         tour.actions["pauseOff"] = {
             if (pausedByTour) viewModel.setPaused(false)
         }
+        tour.canSelectLogs = { viewModel.entries.size > 4 && !selectingNow }
+        tour.canJumpLogs = { listState.canScrollBackward && !selectingNow }
         var selectedByTour = false
         var peekedByTour = false
         tour.actions["searchOpen"] = {
@@ -244,7 +250,7 @@ fun StreamScreen(
         }
         tour.actions["selectDemo"] = {
             val visible = viewModel.entries
-            if (visible.size > 4 && !selecting) {
+            if (visible.size > 4 && !selectingNow) {
                 val i = (listState.firstVisibleItemIndex + 1)
                     .coerceIn(0, visible.size - 3)
                 selAnchor = visible[i].seq
@@ -259,10 +265,11 @@ fun StreamScreen(
             }
         }
         tour.actions["fabPeek"] = {
-            if (viewModel.entries.isNotEmpty()) {
+            if (followTail && listState.canScrollBackward) {
                 followTail = false
                 peekedByTour = true
-                scope.launch { listState.scroll { scrollBy(600f) } }
+                val distance = listState.layoutInfo.viewportSize.height * 0.75f
+                scope.launch { listState.animateScrollBy(-distance, animationSpec = SleuthMotion.spatial()) }
             }
         }
         tour.actions["fabBack"] = {
@@ -295,6 +302,8 @@ fun StreamScreen(
             if (peekedByTour) followTail = true
         }
         onDispose {
+            tour.canSelectLogs = { false }
+            tour.canJumpLogs = { false }
             listOf(
                 "pauseOn", "pauseOff", "searchOpen", "searchClose",
                 "scopeOpenPerApp", "scopeClose", "selectDemo", "selectOff",
@@ -336,44 +345,46 @@ fun StreamScreen(
     Box(Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
-            if (ui.searching) {
-                Box(Modifier.tourTarget("searchBar")) {
-                    SearchTopBar(
-                        query = ui.searchQuery,
-                        hits = ui.searchHits.size,
-                        hitIndex = ui.searchHitIndex,
-                        pending = ui.searchPending,
-                        caseSensitive = ui.searchCaseSensitive,
-                        onQueryChange = viewModel::setSearchQuery,
-                        onCaseSensitiveChange = {
-                            haptic.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
-                            viewModel.setSearchCaseSensitive(it)
+            SearchBarTransition(ui.searching) { searching ->
+                if (searching) {
+                    Box(Modifier.tourTarget("searchBar")) {
+                        SearchTopBar(
+                            query = ui.searchQuery,
+                            hits = ui.searchHits.size,
+                            hitIndex = ui.searchHitIndex,
+                            pending = ui.searchPending,
+                            caseSensitive = ui.searchCaseSensitive,
+                            onQueryChange = viewModel::setSearchQuery,
+                            onCaseSensitiveChange = {
+                                haptic.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+                                viewModel.setSearchCaseSensitive(it)
+                            },
+                            onPrev = {
+                                haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                viewModel.nextSearchHit(-1)
+                            },
+                            onNext = {
+                                haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                                viewModel.nextSearchHit(1)
+                            },
+                            onClose = { viewModel.setSearching(false) },
+                        )
+                    }
+                } else {
+                    StreamTopBar(
+                        bubbleEnabled = ui.bubbleEnabled,
+                        onSearch = { viewModel.setSearching(true) },
+                        onBubbleToggle = {
+                            if (viewModel.toggleBubble()) {
+                                haptic.performHapticFeedback(if (ui.bubbleEnabled) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+                            } else {
+                                context.startActivity(viewModel.overlaySettingsIntent())
+                            }
                         },
-                        onPrev = {
-                            haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            viewModel.nextSearchHit(-1)
-                        },
-                        onNext = {
-                            haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
-                            viewModel.nextSearchHit(1)
-                        },
-                        onClose = { viewModel.setSearching(false) },
+                        onClear = { scopeDialog = ScopeAction.CLEAR },
+                        onRestart = viewModel::restartLogging,
                     )
                 }
-            } else {
-                StreamTopBar(
-                    bubbleEnabled = ui.bubbleEnabled,
-                    onSearch = { viewModel.setSearching(true) },
-                    onBubbleToggle = {
-                        if (viewModel.toggleBubble()) {
-                            haptic.performHapticFeedback(if (ui.bubbleEnabled) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
-                        } else {
-                            context.startActivity(viewModel.overlaySettingsIntent())
-                        }
-                    },
-                    onClear = { scopeDialog = ScopeAction.CLEAR },
-                    onRestart = viewModel::restartLogging,
-                )
             }
         },
         floatingActionButton = {
@@ -401,29 +412,31 @@ fun StreamScreen(
                 .consumeWindowInsets(padding)
                 .imePadding(),
         ) {
-            StreamCapturePanel(
-                state = ui.engineState,
-                access = ui.access,
-                adbHeld = ui.adbHeld,
-                showActions = !ui.searching,
-                paused = ui.paused,
-                pausedIncoming = ui.pausedIncoming,
-                recording = recordingActive,
-                onPauseToggle = {
-                    haptic.performHapticFeedback(if (ui.paused) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
-                    viewModel.setPaused(!ui.paused)
-                },
-                onStartRecording = {
-                    if (!viewModel.startRecording()) {
-                        haptic.performHapticFeedback(HapticFeedbackType.Reject)
-                        scope.launch { toast.show(startRecordingFailed) }
-                    }
-                },
-                onSave = {
-                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
-                    scopeDialog = ScopeAction.SAVE
-                },
-            )
+            if (ui.access?.granted == true || tour.active || ui.paused || ui.access?.remoteFallback == true) {
+                StreamCapturePanel(
+                    state = ui.engineState,
+                    access = ui.access,
+                    adbHeld = ui.adbHeld,
+                    showActions = !ui.searching && (ui.access?.granted == true || tour.active),
+                    paused = ui.paused,
+                    pausedIncoming = ui.pausedIncoming,
+                    recording = recordingActive,
+                    onPauseToggle = {
+                        haptic.performHapticFeedback(if (ui.paused) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+                        viewModel.setPaused(!ui.paused)
+                    },
+                    onStartRecording = {
+                        if (!viewModel.startRecording()) {
+                            haptic.performHapticFeedback(HapticFeedbackType.Reject)
+                            scope.launch { toast.show(startRecordingFailed) }
+                        }
+                    },
+                    onSave = {
+                        haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                        scopeDialog = ScopeAction.SAVE
+                    },
+                )
+            }
             // Recording status banner — appears with a slide-down animation.
             // It owns the recording progress flow so progress ticks never
             // recompose the filter bar, list, or top bars.
@@ -797,35 +810,35 @@ private fun StreamListPane(
                 modifier = Modifier.align(Alignment.CenterEnd),
             )
 
-            SelectionBar(
-                visible = selecting,
-                count = if (selecting) selectedRangeCount(entries, selLo, selHi) else 0,
-                onSelectAll = {
-                    val first = entries.firstOrNull()?.seq ?: return@SelectionBar
-                    val last = entries.lastOrNull()?.seq ?: return@SelectionBar
-                    onSelectAll(first, last)
-                },
-                onExtendedCopy = {
-                    onExtendedCopy(selectedText(entries.filter { it.seq in selLo..selHi }))
-                },
-                onSave = {
-                    onSaveSelection(
-                        entries.filter { it.seq in selLo..selHi }.map { it.entry },
-                    )
-                },
-                onCopy = {
-                    val selected = entries.filter { it.seq in selLo..selHi }
-                    val text = selectedText(selected)
-                    if (ClipboardGuard.fits(text)) onCopy(text) else onCopyTooLarge(selected.map { it.entry })
-                },
-                onClear = onClearSelection,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(start = 8.dp, end = 22.dp, bottom = 10.dp)
-                    .tourTarget("selectionBar"),
-            )
         }
-        StreamFooterHost(entries)
+        SelectionBar(
+            visible = selecting,
+            count = if (selecting) selectedRangeCount(entries, selLo, selHi) else 0,
+            onSelectAll = {
+                val first = entries.firstOrNull()?.seq ?: return@SelectionBar
+                val last = entries.lastOrNull()?.seq ?: return@SelectionBar
+                onSelectAll(first, last)
+            },
+            onExtendedCopy = {
+                onExtendedCopy(selectedText(entries.filter { it.seq in selLo..selHi }))
+            },
+            onSave = {
+                onSaveSelection(
+                    entries.filter { it.seq in selLo..selHi }.map { it.entry },
+                )
+            },
+            onCopy = {
+                val selected = entries.filter { it.seq in selLo..selHi }
+                val text = selectedText(selected)
+                if (ClipboardGuard.fits(text)) onCopy(text) else onCopyTooLarge(selected.map { it.entry })
+            },
+            onClear = onClearSelection,
+            modifier = Modifier
+                .align(Alignment.CenterHorizontally)
+                .padding(horizontal = 4.dp, vertical = 2.dp)
+                .tourTarget("selectionBar"),
+        )
+        if (!selecting) StreamFooterHost(entries)
     }
 }
 
@@ -889,6 +902,7 @@ private fun LogList(
     val lo = minOf(selAnchor, selEnd)
     val hi = maxOf(selAnchor, selEnd)
     LazyColumn(
+        flingBehavior = MochiScrollDefaults.flingBehavior(),
         state = listState,
         modifier = Modifier
             .fillMaxSize()

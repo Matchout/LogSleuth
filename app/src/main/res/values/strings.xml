@@ -86,17 +86,19 @@
     <string name="filter_tag_exact">Exact tag match</string>
     <string name="filter_expand">More filter fields</string>
     <string name="filter_levels">Log levels</string>
+    <string name="filter_levels_short">Levels</string>
     <string name="filter_levels_all">All levels</string>
     <string name="filter_levels_partial">%1$d of %2$d levels</string>
     <string name="filter_empty_fields">Empty fields are ignored when matching. In the Tag field, (empty) selects lines with no tag.</string>
     <string name="filter_regex_invalid">Invalid regular expression</string>
-    <string name="filter_query_multi_hint">Separate words with spaces — a line must contain all of them.</string>
+    <string name="filter_query_multi_hint">Match all space-separated words in the tag or message.</string>
     <string name="filter_tag_empty_hint">Type (empty) to match only lines with no tag.</string>
     <string name="filter_level_on">Selected</string>
     <string name="filter_exclude">Exclude</string>
     <string name="filter_regex">Regular expressions</string>
     <string name="filter_save_preset">Save as preset</string>
     <string name="filter_preset_name">Preset name</string>
+    <string name="app_filter_short">Apps</string>
     <string name="app_filter_all">All apps</string>
     <string name="app_filter_title">Filter by app</string>
     <string name="level_verbose">Verbose</string>
@@ -137,6 +139,7 @@
     <string name="settings_log_preview_message">Log capture started</string>
     <string name="settings_invalid_pattern">Invalid pattern. The default format will be used.</string>
     <string name="settings_remote_port_invalid">Enter a port from 1 to 65535.</string>
+    <string name="automation_enable_rule">Enable rule</string>
     <string name="settings_automation_rule_enabled">Enable rule %1$s</string>
     <string name="settings_automation_setup">Set up a receiver app</string>
     <string name="language_english">English</string>
@@ -518,7 +521,6 @@
     <string name="search_case_sensitive">Match case</string>
     <string name="search_prev">Previous match</string>
     <string name="search_next">Next match</string>
-    <string name="navigate_back">Back</string>
     <string name="crash_export_zip">Save ZIP archive</string>
     <string name="crash_export_text">Save plain text</string>
     <string name="restart_logging">Restart logging</string>
@@ -579,6 +581,9 @@
     <string name="example_report_error">Could not open the sample report</string>
     <string name="settings_notifications_permission_desc">Allow Android notifications to see crash alerts. Crash history is saved according to the options below.</string>
     <string name="settings_system_notifications">Open system notification settings</string>
+    <string name="welcome_title">Record device logs</string>
+    <string name="welcome_description">Choose an app, reproduce the problem and share the recording.</string>
+    <string name="no_access_explanation">Connect through Shizuku, ADB or root to see live logs. You can still open saved logs in Sessions.</string>
     <string name="welcome_quick_start">Quick start</string>
     <string name="report_access_required">Log access required to record</string>
     <string name="report_other_recording">Another recording is in progress</string>

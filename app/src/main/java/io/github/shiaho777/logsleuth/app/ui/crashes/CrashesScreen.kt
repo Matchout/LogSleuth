@@ -1,20 +1,11 @@
 package io.github.shiaho777.logsleuth.app.ui.crashes
 
-import ui.feice.mochi.list.MochiSwipeAction
-import ui.feice.mochi.list.MochiSwipeRow
-import ui.feice.mochi.list.MochiListIconTile
-import ui.feice.mochi.list.MochiListStatusChip
-import ui.feice.mochi.effect.scroll.mochiScrollIndicator
-import ui.feice.mochi.basic.MochiBadge
-import ui.feice.mochi.basic.rememberMochiToastState
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
-import ui.feice.mochi.shape.MochiRoundedRectangle
 import android.text.format.DateUtils
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,21 +23,22 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Sort
+import androidx.compose.material.icons.filled.ArrowDownward
+import androidx.compose.material.icons.filled.ArrowUpward
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.HourglassTop
-import androidx.compose.material.icons.filled.SwapVert
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -54,17 +46,13 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.github.shiaho777.logsleuth.app.R
-import ui.feice.mochi.basic.MochiButton
-import ui.feice.mochi.basic.MochiButtonStyle
-import ui.feice.mochi.basic.MochiContextMenu
-import ui.feice.mochi.basic.MochiIconDropdown
-import ui.feice.mochi.basic.MochiItem
-import kotlinx.collections.immutable.toImmutableList
 import io.github.shiaho777.logsleuth.app.core.crashes.CrashGroup
 import io.github.shiaho777.logsleuth.app.core.crashes.CrashSort
 import io.github.shiaho777.logsleuth.app.core.logcat.LogLevel
@@ -72,14 +60,32 @@ import io.github.shiaho777.logsleuth.app.data.db.CrashEventEntity
 import io.github.shiaho777.logsleuth.app.ui.components.EmptyState
 import io.github.shiaho777.logsleuth.app.ui.components.LocalAppIconCache
 import io.github.shiaho777.logsleuth.app.ui.components.SearchField
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthIconMenu
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthToastHost
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthToggleIconButton
 import io.github.shiaho777.logsleuth.app.ui.components.levelColor
 import io.github.shiaho777.logsleuth.app.ui.guide.tourTarget
 import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentCard
 import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentTopBar
-import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentBarIconButton
-import androidx.compose.ui.semantics.contentDescription
-import io.github.shiaho777.logsleuth.app.ui.components.SleuthToastHost
+import io.github.shiaho777.logsleuth.app.ui.theme.SleuthIcon
+import io.github.shiaho777.logsleuth.app.ui.theme.isNarrowWindow
+import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.launch
+import ui.feice.mochi.basic.MochiBadge
+import ui.feice.mochi.basic.MochiButton
+import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.basic.MochiContextMenu
+import ui.feice.mochi.basic.MochiItem
+import ui.feice.mochi.basic.Text
+import ui.feice.mochi.basic.rememberMochiToastState
+import ui.feice.mochi.effect.content.MochiMorphIcon
+import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
+import ui.feice.mochi.effect.scroll.mochiScrollIndicator
+import ui.feice.mochi.list.MochiListIconTile
+import ui.feice.mochi.list.MochiListStatusChip
+import ui.feice.mochi.list.MochiSwipeAction
+import ui.feice.mochi.list.MochiSwipeRow
+import ui.feice.mochi.shape.MochiRoundedRectangle
 
 @Composable
 fun CrashesScreen(
@@ -111,14 +117,17 @@ fun CrashesScreen(
             InstrumentTopBar(
                 title = stringResource(R.string.crashes_title),
                 actions = {
-                    InstrumentBarIconButton(
-                        onClick = viewModel::toggleReversed,
-                        tooltip = stringResource(R.string.crash_sort_reverse),
+                    val reverse = stringResource(R.string.crash_sort_reverse)
+                    SleuthToggleIconButton(
+                        checked = browser.reversed,
+                        onCheckedChange = { viewModel.toggleReversed() },
+                        tooltip = reverse,
                     ) {
-                        Icon(
-                            Icons.Default.SwapVert,
-                            contentDescription = stringResource(R.string.crash_sort_reverse),
-                            tint = MaterialTheme.colorScheme.onSurface,
+                        val ascending = (browser.sort == CrashSort.NAME) != browser.reversed
+                        MochiMorphIcon(
+                            if (ascending) Icons.Default.ArrowUpward else Icons.Default.ArrowDownward,
+                            modifier = Modifier.semantics { contentDescription = reverse },
+                            tint = if (browser.reversed) MaterialTheme.colorScheme.onSecondaryContainer else MaterialTheme.colorScheme.onSurface,
                         )
                     }
                     val sortOptions = listOf(CrashSort.NEWEST, CrashSort.COUNT, CrashSort.NAME)
@@ -127,14 +136,14 @@ fun CrashesScreen(
                         stringResource(R.string.crash_sort_count),
                         stringResource(R.string.crash_sort_name),
                     )
-                    MochiIconDropdown(
+                    SleuthIconMenu(
                         expanded = sortOpen,
                         onExpandedChange = { sortOpen = it },
                         items = sortLabels.map { MochiItem(label = it) }.toImmutableList(),
                         selectedIndex = sortOptions.indexOf(browser.sort),
                         onItemClick = { index -> viewModel.setSort(sortOptions[index]) },
                     ) {
-                        Icon(
+                        SleuthIcon(
                             Icons.AutoMirrored.Filled.Sort,
                             contentDescription = stringResource(R.string.crash_sort),
                             tint = MaterialTheme.colorScheme.onSurface,
@@ -168,6 +177,7 @@ fun CrashesScreen(
                 )
             } else {
                 LazyColumn(
+                    flingBehavior = MochiScrollDefaults.flingBehavior(),
                     state = listState,
                     modifier = Modifier.fillMaxSize().mochiScrollIndicator(listState, interactive = false),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
@@ -183,7 +193,7 @@ fun CrashesScreen(
                                     onClick = { viewModel.requestDeletePackage(group.packageName) },
                                     contentColor = MaterialTheme.colorScheme.onError,
                                     removesRow = true,
-                                    icon = { tint -> Icon(Icons.Default.Delete, contentDescription = null, tint = tint) },
+                                    icon = { tint -> SleuthIcon(Icons.Default.Delete, contentDescription = null, tint = tint) },
                                 ),
                             ),
                             fullSwipe = true,
@@ -232,7 +242,7 @@ private fun CrashGroupCard(
             add(
                 MochiItem(
                     label = copyLabel,
-                    icon = { tint -> Icon(Icons.Default.ContentCopy, null, Modifier.size(18.dp), tint = tint) },
+                    icon = { tint -> SleuthIcon(Icons.Default.ContentCopy, null, Modifier.size(18.dp), tint = tint) },
                 ),
             )
         }
@@ -240,7 +250,7 @@ private fun CrashGroupCard(
             MochiItem(
                 label = deleteLabel,
                 destructive = true,
-                icon = { tint -> Icon(Icons.Default.Delete, null, Modifier.size(18.dp), tint = tint) },
+                icon = { tint -> SleuthIcon(Icons.Default.Delete, null, Modifier.size(18.dp), tint = tint) },
             ),
         )
     }
@@ -278,7 +288,7 @@ private fun CrashGroupCard(
                         modifier = Modifier.size(40.dp).clip(MochiRoundedRectangle(10.dp)),
                     )
                 } else {
-                    Icon(
+                    SleuthIcon(
                         Icons.Default.BugReport,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.error,
@@ -353,20 +363,22 @@ fun CrashCard(
             modifier = Modifier.fillMaxWidth().padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            MochiListIconTile(
-                containerColor = severity.copy(alpha = 0.14f),
-                contentColor = severity,
-                size = 40.dp,
-                cornerRadius = 12.dp,
-            ) {
-                Icon(
-                    if (isAnr) Icons.Default.HourglassTop else Icons.Default.BugReport,
-                    contentDescription = null,
-                    tint = severity,
-                    modifier = Modifier.size(22.dp),
-                )
+            if (!isNarrowWindow()) {
+                MochiListIconTile(
+                    containerColor = severity.copy(alpha = 0.14f),
+                    contentColor = severity,
+                    size = 40.dp,
+                    cornerRadius = 12.dp,
+                ) {
+                    SleuthIcon(
+                        if (isAnr) Icons.Default.HourglassTop else Icons.Default.BugReport,
+                        contentDescription = null,
+                        tint = severity,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
+                Spacer(Modifier.width(12.dp))
             }
-            Spacer(Modifier.width(12.dp))
             Column(Modifier.weight(1f)) {
                 Text(
                     if (showAppName) title else crash.firstLine.ifBlank { typeLabel },
@@ -390,9 +402,13 @@ fun CrashCard(
                         color = MaterialTheme.colorScheme.outline,
                     )
                 }
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(top = 4.dp)) {
+                FlowRow(
+                    modifier = Modifier.padding(top = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    itemVerticalAlignment = Alignment.CenterVertically,
+                ) {
                     CrashTypeBadge(typeLabel, severity)
-                    Spacer(Modifier.width(6.dp))
                     Text(
                         if (showAppName) {
                             DateUtils.getRelativeTimeSpanString(
@@ -401,7 +417,7 @@ fun CrashCard(
                         } else {
                             DateUtils.formatDateTime(
                                 LocalContext.current, crash.time,
-                                DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_YEAR,
+                                DateUtils.FORMAT_SHOW_DATE or DateUtils.FORMAT_SHOW_TIME or DateUtils.FORMAT_SHOW_YEAR or DateUtils.FORMAT_ABBREV_MONTH,
                             )
                         },
                         style = MaterialTheme.typography.labelSmall,
