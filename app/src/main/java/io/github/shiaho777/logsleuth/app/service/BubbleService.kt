@@ -1,6 +1,5 @@
 package io.github.shiaho777.logsleuth.app.service
 
-import android.annotation.SuppressLint
 import android.app.Service
 import android.content.Context
 import android.content.Intent

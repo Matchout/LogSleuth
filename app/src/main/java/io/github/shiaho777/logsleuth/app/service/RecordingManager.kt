@@ -258,10 +258,10 @@ class RecordingManager @Inject constructor(
                 current.write()
                 if (current.bytes >= current.maxBytes) scheduleStop(current, StopReason.SIZE)
                 val published = _state.value
-                when {
-                    current.missed != published.missedEntries || current.lines / BATCH != published.lineCount / BATCH ->
-                        current.publishProgress()
-                    current.lines != published.lineCount -> current.progressSignal.trySend(Unit)
+                if (current.missed != published.missedEntries || current.lines != published.lineCount) {
+                    // Progress consumers are throttled by the proxy below; do not
+                    // publish per 64-line batch or a busy stream floods the UI state.
+                    current.progressSignal.trySend(Unit)
                 }
             } catch (_: IOException) {
                 scheduleStop(current, StopReason.WRITE_ERROR)

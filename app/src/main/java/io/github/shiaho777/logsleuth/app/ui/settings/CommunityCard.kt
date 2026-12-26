@@ -22,7 +22,7 @@ internal fun CommunityCard(onOpenRepo: () -> Unit, onJoinGroup: () -> Unit, onOp
             trailingIcon = Icons.AutoMirrored.Filled.OpenInNew,
             onClick = onOpenRepo,
         )
-        SettingsDivider(withIcon = true)
+        SettingsDivider()
         SettingsLink(
             title = stringResource(R.string.settings_qq_group),
             subtitle = stringResource(R.string.settings_qq_group_number),
@@ -30,7 +30,7 @@ internal fun CommunityCard(onOpenRepo: () -> Unit, onJoinGroup: () -> Unit, onOp
             trailingIcon = Icons.AutoMirrored.Filled.OpenInNew,
             onClick = onJoinGroup,
         )
-        SettingsDivider(withIcon = true)
+        SettingsDivider()
         SettingsLink(
             title = stringResource(R.string.settings_bilibili),
             subtitle = stringResource(R.string.settings_bilibili_handle),

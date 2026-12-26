@@ -1,5 +1,12 @@
 package io.github.shiaho777.logsleuth.app.ui.components
 
+import ui.feice.mochi.basic.rememberMochiToastState
+import io.github.shiaho777.logsleuth.app.ui.components.sleuthSegmentedColors
+import kotlinx.collections.immutable.toPersistentList
+import ui.feice.mochi.basic.MochiSegmentedDefaults
+import ui.feice.mochi.basic.MochiSegmentedControl
+import androidx.compose.ui.graphics.RectangleShape
+import ui.feice.mochi.basic.MochiSurface
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
@@ -20,19 +27,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.FilterAlt
-import androidx.compose.material3.Button
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -60,8 +56,9 @@ import io.github.shiaho777.logsleuth.app.core.logcat.LogcatEntry
 import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentPanel
 import io.github.shiaho777.logsleuth.app.ui.theme.LocalLogTextScale
 import io.github.shiaho777.logsleuth.app.ui.theme.SleuthMotion
+import ui.feice.mochi.basic.MochiHorizontalDivider
+import androidx.compose.foundation.layout.width
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun LogEntryDetail(
     entry: LogcatEntry,
@@ -92,7 +89,7 @@ internal fun LogEntryDetail(
             properties = DialogProperties(usePlatformDefaultWidth = false),
             showAtEnd = true,
         ) { close ->
-            Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.surface) {
+            MochiSurface(modifier = Modifier.fillMaxSize(), shape = RectangleShape, color = MaterialTheme.colorScheme.surface) {
                 content(close)
             }
         }
@@ -111,7 +108,7 @@ private fun EntryDetailContent(
     val clipboard = LocalClipboardManager.current
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val snackbar = remember { SnackbarHostState() }
+    val toast = rememberMochiToastState()
     val copied = stringResource(R.string.copied)
     val close = stringResource(R.string.close)
     val cache = LocalAppIconCache.current
@@ -152,24 +149,19 @@ private fun EntryDetailContent(
                         }
                     }
                 }
-                IconButton(onClick = onDismiss, modifier = Modifier.semantics { contentDescription = close }) {
+                SleuthIconButton(onClick = onDismiss, modifier = Modifier.semantics { contentDescription = close }) {
                     Icon(Icons.Default.Close, contentDescription = null)
                 }
             }
-            SingleChoiceSegmentedButtonRow(Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp)) {
-                SegmentedButton(
-                    selected = !raw,
-                    onClick = { onFormatChange(false) },
-                    shape = SegmentedButtonDefaults.itemShape(index = 0, count = 2),
-                    label = { Text(stringResource(R.string.entry_message)) },
-                )
-                SegmentedButton(
-                    selected = raw,
-                    onClick = { onFormatChange(true) },
-                    shape = SegmentedButtonDefaults.itemShape(index = 1, count = 2),
-                    label = { Text(stringResource(R.string.entry_raw)) },
-                )
-            }
+            val formatLabels = listOf(stringResource(R.string.entry_message), stringResource(R.string.entry_raw))
+            MochiSegmentedControl(
+                selectedIndex = if (raw) 1 else 0,
+                onSelect = { onFormatChange(it == 1) },
+                items = remember(formatLabels) { formatLabels.toPersistentList() },
+                modifier = Modifier.fillMaxWidth().padding(top = 4.dp, bottom = 8.dp),
+                colors = sleuthSegmentedColors(),
+                behavior = MochiSegmentedDefaults.behavior(height = 40.dp, pressScale = 1.05f),
+            )
             Column(
                 modifier = Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
@@ -208,9 +200,9 @@ private fun EntryDetailContent(
                     }
                 }
             }
-            HorizontalDivider(Modifier.padding(top = 10.dp, bottom = 4.dp))
+            MochiHorizontalDivider(Modifier.padding(top = 10.dp, bottom = 4.dp))
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(onClick = { copyGuarded(text, clipboard, snackbar, scope, context, copied) }) {
+                SleuthPrimaryButton(onClick = { copyGuarded(text, clipboard, toast, context, copied) }) {
                     Icon(Icons.Default.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                     Text(
                         stringResource(if (raw) R.string.copy_raw else R.string.copy_message),
@@ -218,14 +210,14 @@ private fun EntryDetailContent(
                     )
                 }
                 if (onMakeFilter != null) {
-                    OutlinedButton(onClick = { onMakeFilter(entry) }) {
+                    SleuthOutlinedButton(onClick = { onMakeFilter(entry) }) {
                         Icon(Icons.Default.FilterAlt, contentDescription = null, modifier = Modifier.size(16.dp))
                         Text(stringResource(R.string.filter_from_line), modifier = Modifier.padding(start = 6.dp))
                     }
                 }
             }
         }
-        SnackbarHost(snackbar, Modifier.align(Alignment.BottomCenter).padding(bottom = 56.dp))
+        SleuthToastHost(toast, Modifier.align(Alignment.TopCenter))
     }
 }
 

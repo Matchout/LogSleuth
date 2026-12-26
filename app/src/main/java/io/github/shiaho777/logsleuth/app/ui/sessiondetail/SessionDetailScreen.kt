@@ -1,90 +1,81 @@
 package io.github.shiaho777.logsleuth.app.ui.sessiondetail
 
+import ui.feice.mochi.basic.rememberMochiToastState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.clickable
+import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.outlined.Description
-import androidx.compose.material.icons.outlined.FolderZip
-import androidx.compose.material.icons.outlined.SaveAlt
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.github.shiaho777.logsleuth.app.R
-import io.github.shiaho777.logsleuth.app.ui.components.SpringAlertDialog
-import io.github.shiaho777.logsleuth.app.ui.components.SpringBottomSheet
-import io.github.shiaho777.logsleuth.app.ui.components.SpringPagerTabs
 import io.github.shiaho777.logsleuth.app.core.export.SessionExporter
 import io.github.shiaho777.logsleuth.app.core.export.sessionFileName
+import io.github.shiaho777.logsleuth.app.core.filter.LogFilter
+import io.github.shiaho777.logsleuth.app.core.logcat.LogcatEntry
+import io.github.shiaho777.logsleuth.app.data.db.EXAMPLE_SESSION_KIND
 import io.github.shiaho777.logsleuth.app.ui.components.EmptyFilterActions
 import io.github.shiaho777.logsleuth.app.ui.components.EmptyState
-import io.github.shiaho777.logsleuth.app.core.filter.LogFilter
-import io.github.shiaho777.logsleuth.app.ui.navigation.LocalSharedTransitionScope
-import kotlinx.coroutines.launch
 import io.github.shiaho777.logsleuth.app.ui.components.FilterBar
 import io.github.shiaho777.logsleuth.app.ui.components.LogEntryDetail
 import io.github.shiaho777.logsleuth.app.ui.components.LogRow
-import io.github.shiaho777.logsleuth.app.core.logcat.LogcatEntry
-import io.github.shiaho777.logsleuth.app.data.db.EXAMPLE_SESSION_KIND
+import io.github.shiaho777.logsleuth.app.ui.components.SpringAlertDialog
+import io.github.shiaho777.logsleuth.app.ui.components.SpringPagerTabs
+import io.github.shiaho777.logsleuth.app.ui.components.SessionShareSheet
+import io.github.shiaho777.logsleuth.app.ui.crashes.CrashCard
+import io.github.shiaho777.logsleuth.app.ui.navigation.LocalSharedTransitionScope
 import io.github.shiaho777.logsleuth.app.ui.stream.CaptureNotice
 import io.github.shiaho777.logsleuth.app.ui.stream.SearchTopBar
-import io.github.shiaho777.logsleuth.app.ui.crashes.CrashCard
-import java.text.DateFormat
-import java.util.Date
 import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentPanel
 import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentTopBar
 import io.github.shiaho777.logsleuth.app.ui.theme.SleuthMotion
+import java.text.DateFormat
+import java.util.Date
+import kotlinx.coroutines.launch
+import ui.feice.mochi.basic.MochiDialogAction
+import ui.feice.mochi.basic.MochiDialogActionRole
+import ui.feice.mochi.basic.MochiDialogTextField
+import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentBarIconButton
+import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentBackButton
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.basic.MochiMorphIndicator
+import ui.feice.mochi.basic.rememberSaveableMochiSheetState
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthToastHost
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SessionDetailScreen(
     sessionId: Long,
@@ -99,8 +90,8 @@ fun SessionDetailScreen(
     val listState = rememberLazyListState()
     val pagerState = rememberPagerState(pageCount = { 3 })
     val scope = rememberCoroutineScope()
-    val snackbar = remember { SnackbarHostState() }
-    var showShare by remember { mutableStateOf(false) }
+    val toast = rememberMochiToastState()
+    val shareState = rememberSaveableMochiSheetState()
     var detailEntry by remember { mutableStateOf<LogcatEntry?>(null) }
     var showRename by remember { mutableStateOf(false) }
     var renameText by remember(ui.session?.name) { mutableStateOf(ui.session?.name.orEmpty()) }
@@ -126,6 +117,7 @@ fun SessionDetailScreen(
         }
     }
 
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
             if (ui.searching) {
@@ -143,40 +135,38 @@ fun SessionDetailScreen(
                 )
             } else {
                 InstrumentTopBar(
-                    title = {
-                        Text(
-                            ui.session?.name ?: stringResource(R.string.sessions_title),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.navigate_back))
-                        }
-                    },
+                    title = ui.session?.name ?: stringResource(R.string.sessions_title),
+                    navigationIcon = { InstrumentBackButton(onClick = onBack) },
                     actions = {
-                        IconButton(onClick = {
-                            bookmarkedLine = null
-                            viewModel.setSearching(true)
-                            scope.launch { pagerState.animateScrollToPage(0, animationSpec = SleuthMotion.spatial()) }
-                        }) {
-                            Icon(Icons.Default.Search, contentDescription = stringResource(R.string.search_hint))
+                        InstrumentBarIconButton(
+                            onClick = {
+                                bookmarkedLine = null
+                                viewModel.setSearching(true)
+                                scope.launch { pagerState.animateScrollToPage(0, animationSpec = SleuthMotion.spatial()) }
+                            },
+                            tooltip = stringResource(R.string.search_hint),
+                        ) {
+                            Icon(Icons.Default.Search, contentDescription = stringResource(R.string.search_hint), tint = MaterialTheme.colorScheme.onSurface)
                         }
-                        IconButton(onClick = {
-                            renameText = ui.session?.name.orEmpty()
-                            showRename = true
-                        }) {
-                            Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.session_rename))
+                        InstrumentBarIconButton(
+                            onClick = {
+                                renameText = ui.session?.name.orEmpty()
+                                showRename = true
+                            },
+                            tooltip = stringResource(R.string.session_rename),
+                        ) {
+                            Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.session_rename), tint = MaterialTheme.colorScheme.onSurface)
                         }
-                        IconButton(onClick = { showShare = true }) {
-                            Icon(Icons.Default.Share, contentDescription = stringResource(R.string.share_logs))
+                        InstrumentBarIconButton(
+                            onClick = { ui.session?.let { shareState.show() } },
+                            tooltip = stringResource(R.string.share_logs),
+                        ) {
+                            Icon(Icons.Default.Share, contentDescription = stringResource(R.string.share_logs), tint = MaterialTheme.colorScheme.onSurface)
                         }
                     },
                 )
             }
         },
-        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(
             Modifier
@@ -239,7 +229,9 @@ fun SessionDetailScreen(
                             Modifier.fillMaxSize().padding(start = 12.dp, top = 3.dp, end = 12.dp, bottom = 8.dp),
                         ) {
                             when {
-                                ui.loading -> EmptyState(stringResource(R.string.empty_logs_waiting))
+                                ui.loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                    MochiMorphIndicator(size = 44.dp)
+                                }
                                 ui.missingFile -> EmptyState(stringResource(R.string.session_file_missing))
                                 ui.entries.isEmpty() -> EmptyState(
                                     text = stringResource(
@@ -266,7 +258,7 @@ fun SessionDetailScreen(
                                         LogRow(
                                             entry = ui.entries[index].entry,
                                             onOpenDetail = { detailEntry = it },
-                                            snackbar = snackbar,
+                                            toast = toast,
                                             highlight = ui.searchQuery.takeIf { it.isNotBlank() },
                                             isCurrentHit = ui.entries[index].seq == (selectedHit ?: bookmarkedLine),
                                         )
@@ -306,25 +298,16 @@ fun SessionDetailScreen(
                                 val bookmark = ui.bookmarks[index]
                                 val time = DateFormat.getTimeInstance(DateFormat.MEDIUM).format(Date(bookmark.time))
                                 InstrumentPanel(Modifier.fillMaxWidth().animateItem()) {
-                                    ListItem(
-                                        headlineContent = { Text(bookmark.note.ifBlank { time }) },
-                                        supportingContent = if (bookmark.note.isNotBlank()) {
-                                            { Text(time) }
-                                        } else {
-                                            null
-                                        },
-                                        leadingContent = {
-                                            Icon(Icons.Default.Bookmark, null, tint = MaterialTheme.colorScheme.primary)
-                                        },
-                                        trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null) },
-                                        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceContainerLow),
-                                        modifier = Modifier.clickable(onClickLabel = jumpLabel) {
+                                    MochiListRow(
+                                        title = bookmark.note.ifBlank { time },
+                                        subtitle = if (bookmark.note.isNotBlank()) time else null,
+                                        onClick = {
                                             scope.launch {
                                                 val seq = viewModel.bookmarkLine(bookmark)
                                                 val entries = viewModel.ui.value.entries
                                                 val line = seq?.let { entries.binarySearchBy(it) { row -> row.seq } } ?: -1
                                                 if (line < 0) {
-                                                    snackbar.showSnackbar(noBookmarkLog)
+                                                    toast.show(noBookmarkLog)
                                                 } else {
                                                     viewModel.setSearching(false)
                                                     bookmarkedLine = seq
@@ -333,6 +316,11 @@ fun SessionDetailScreen(
                                                 }
                                             }
                                         },
+                                        leading = {
+                                            Icon(Icons.Default.Bookmark, null, tint = MaterialTheme.colorScheme.primary)
+                                        },
+                                        chevron = true,
+                                        modifier = Modifier.fillMaxWidth().semantics { contentDescription = jumpLabel },
                                     )
                                 }
                             }
@@ -342,35 +330,38 @@ fun SessionDetailScreen(
             }
         }
     }
+        SleuthToastHost(toast)
+    }
 
     if (showRename) {
         SpringAlertDialog(
             onDismissRequest = { showRename = false },
-            title = { Text(stringResource(R.string.session_rename)) },
-            text = {
-                OutlinedTextField(
-                    value = renameText,
-                    onValueChange = { renameText = it },
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.session_rename_hint)) },
-                )
-            },
-            confirmButton = { close ->
-                Button(
+            title = stringResource(R.string.session_rename),
+            actions = listOf(
+                MochiDialogAction(
+                    label = stringResource(R.string.close),
+                    role = MochiDialogActionRole.Cancel,
+                    onClick = { showRename = false },
+                ),
+                MochiDialogAction(
+                    label = stringResource(R.string.session_rename),
+                    role = MochiDialogActionRole.Primary,
                     enabled = renameText.isNotBlank(),
                     onClick = {
                         val name = renameText
-                        close {
+                        if (name.isNotBlank()) {
                             viewModel.rename(name)
                             showRename = false
                         }
                     },
-                ) { Text(stringResource(R.string.session_rename)) }
-            },
-            dismissButton = { close ->
-                TextButton(onClick = { close { showRename = false } }) {
-                    Text(stringResource(R.string.close))
-                }
+                ),
+            ),
+            content = {
+                MochiDialogTextField(
+                    value = renameText,
+                    onValueChange = { renameText = it },
+                    placeholder = stringResource(R.string.session_rename_hint),
+                )
             },
         )
     }
@@ -382,67 +373,29 @@ fun SessionDetailScreen(
     }
 
     val onShareResult: (Result<Unit>) -> Unit = { result ->
-        result.onFailure { scope.launch { snackbar.showSnackbar(shareFailedMsg) } }
+        result.onFailure { scope.launch { toast.show(shareFailedMsg) } }
     }
     val saveZipLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.CreateDocument("application/zip"),
     ) { uri ->
         if (uri != null) {
             viewModel.saveToUri(SessionExporter.Format.ZIP, uri) { result ->
-                result.onFailure { scope.launch { snackbar.showSnackbar(saveFailedMsg) } }
+                result.onFailure { scope.launch { toast.show(saveFailedMsg) } }
             }
         }
     }
 
-    if (showShare) {
-        SpringBottomSheet(onDismissRequest = { showShare = false }) { close ->
-            Column(
-                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
-                    .padding(start = 16.dp, end = 16.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                Text(stringResource(R.string.share_logs), style = MaterialTheme.typography.titleLarge)
-                Button(
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = {
-                        close {
-                            showShare = false
-                            viewModel.share(SessionExporter.Format.ZIP, onShareResult)
-                        }
-                    },
-                ) {
-                    Icon(Icons.Outlined.FolderZip, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.report_share_zip))
-                }
-                OutlinedButton(
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = {
-                        close {
-                            showShare = false
-                            viewModel.share(SessionExporter.Format.TXT, onShareResult)
-                        }
-                    },
-                ) {
-                    Icon(Icons.Outlined.Description, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.report_share_txt))
-                }
-                TextButton(
-                    modifier = Modifier.fillMaxWidth(),
-                    onClick = {
-                        val filename = sessionFileName(ui.session?.name)
-                        close {
-                            showShare = false
-                            saveZipLauncher.launch(filename)
-                        }
-                    },
-                ) {
-                    Icon(Icons.Outlined.SaveAlt, null, Modifier.size(18.dp))
-                    Spacer(Modifier.width(8.dp))
-                    Text(stringResource(R.string.save_to))
-                }
-            }
-        }
+    ui.session?.let { session ->
+        SessionShareSheet(
+            state = shareState,
+            title = session.name,
+            lineCount = session.lineCount,
+            onShareZip = { viewModel.share(SessionExporter.Format.ZIP, onShareResult) },
+            onShareTxt = { viewModel.share(SessionExporter.Format.TXT, onShareResult) },
+            onSaveTo = {
+                val filename = sessionFileName(session.name)
+                saveZipLauncher.launch(filename)
+            },
+        )
     }
 }

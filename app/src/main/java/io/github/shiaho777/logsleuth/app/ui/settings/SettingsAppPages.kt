@@ -1,28 +1,32 @@
 package io.github.shiaho777.logsleuth.app.ui.settings
 
+import androidx.compose.runtime.getValue
+import io.github.shiaho777.logsleuth.app.ui.components.sleuthSegmentedColors
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.HelpOutline
-import androidx.compose.material.icons.outlined.DarkMode
 import androidx.compose.material.icons.outlined.Language
 import androidx.compose.material.icons.outlined.PlayCircleOutline
 import androidx.compose.material.icons.outlined.Rule
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import kotlinx.collections.immutable.toPersistentList
+import ui.feice.mochi.basic.MochiSegmentedControl
+import ui.feice.mochi.basic.MochiSegmentedDefaults
+import ui.feice.mochi.list.MochiListLeadingStyle
+import ui.feice.mochi.list.MochiListRow
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.shiaho777.logsleuth.app.BuildConfig
 import io.github.shiaho777.logsleuth.app.R
@@ -60,14 +64,19 @@ internal fun AppPreferences(settings: Settings, viewModel: SettingsViewModel) {
     val context = LocalContext.current
     SettingsGroup(R.string.settings_group_appearance_language) {
         SettingsPanel {
-            SettingsChoice(
-                title = stringResource(R.string.settings_theme),
-                selected = settings.theme,
-                choices = themeOptions,
-                onSelect = { viewModel.setTheme(it) },
-                icon = Icons.Outlined.DarkMode,
-            )
-            SettingsDivider(withIcon = true)
+            Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(stringResource(R.string.settings_theme), style = MaterialTheme.typography.titleMedium)
+                val labels = themeOptions.map { stringResource(it.second) }
+                MochiSegmentedControl(
+                    selectedIndex = themeOptions.indexOfFirst { it.first == settings.theme }.coerceAtLeast(0),
+                    onSelect = { index -> viewModel.setTheme(themeOptions[index].first) },
+                    items = remember(labels) { labels.toPersistentList() },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = sleuthSegmentedColors(),
+                    behavior = MochiSegmentedDefaults.behavior(height = 40.dp, pressScale = 1.05f),
+                )
+            }
+            SettingsDivider()
             SettingsChoice(
                 title = stringResource(R.string.settings_language),
                 selected = settings.language,
@@ -92,21 +101,13 @@ internal fun AboutSettings(viewModel: SettingsViewModel, onOpenWelcome: () -> Un
     val context = LocalContext.current
     val updateState by viewModel.update.collectAsStateWithLifecycle()
     SettingsPanel {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(16.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            SleuthMark(Modifier.size(44.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(stringResource(R.string.app_name), style = MaterialTheme.typography.titleMedium)
-                Text(
-                    stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
+        MochiListRow(
+            title = stringResource(R.string.app_name),
+            subtitle = stringResource(R.string.settings_version, BuildConfig.VERSION_NAME),
+            leading = { SleuthMark(Modifier.size(34.dp)) },
+            leadingStyle = MochiListLeadingStyle.Tile,
+            leadingSize = 34.dp,
+        )
     }
     SettingsGroup(R.string.settings_group_updates) {
         UpdateCard(
@@ -127,7 +128,7 @@ internal fun AboutSettings(viewModel: SettingsViewModel, onOpenWelcome: () -> Un
                 icon = Icons.AutoMirrored.Outlined.HelpOutline,
                 onClick = onOpenWelcome,
             )
-            SettingsDivider(withIcon = true)
+            SettingsDivider()
             SettingsLink(
                 title = stringResource(R.string.settings_replay_guide),
                 icon = Icons.Outlined.PlayCircleOutline,

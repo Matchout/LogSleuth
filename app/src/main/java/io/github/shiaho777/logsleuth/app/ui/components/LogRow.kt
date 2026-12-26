@@ -1,5 +1,7 @@
 package io.github.shiaho777.logsleuth.app.ui.components
 
+import ui.feice.mochi.shape.MochiRoundedRectangle
+import ui.feice.mochi.basic.MochiToastState
 import android.widget.Toast
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -7,7 +9,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -19,7 +20,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
@@ -61,8 +61,7 @@ import io.github.shiaho777.logsleuth.app.core.text.ClipboardGuard
 import io.github.shiaho777.logsleuth.app.core.text.matchRanges
 import io.github.shiaho777.logsleuth.app.ui.theme.LocalLevelColors
 import io.github.shiaho777.logsleuth.app.ui.theme.LocalLogTextScale
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.launch
+import androidx.compose.ui.semantics.contentDescription
 
 /** Which columns a log row draws, and how the timestamp is written. */
 data class LogRowPrefs(
@@ -126,7 +125,7 @@ fun LogRow(
     highlight: String? = null,
     isCurrentHit: Boolean = false,
     isSelected: Boolean = false,
-    snackbar: SnackbarHostState? = null,
+    toast: MochiToastState? = null,
     onClick: (() -> Unit)? = null,
     onLongClick: (() -> Unit)? = null,
 ) {
@@ -155,7 +154,7 @@ fun LogRow(
 
     fun copyRaw() {
         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-        copyGuarded(entry.raw, clipboard, snackbar, scope, context, copiedMessage)
+        copyGuarded(entry.raw, clipboard, toast, context, copiedMessage)
     }
 
     val detailLabel = stringResource(R.string.entry_detail)
@@ -335,12 +334,11 @@ fun LogRow(
 private val MetaGap = 6.dp
 
 private fun notifyCopied(
-    snackbar: SnackbarHostState?,
-    scope: CoroutineScope,
+    toast: MochiToastState?,
     context: android.content.Context,
     message: String,
 ) {
-    if (snackbar != null) scope.launch { snackbar.showSnackbar(message) }
+    if (toast != null) toast.show(message)
     else Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
 }
 
@@ -352,19 +350,17 @@ private fun notifyCopied(
 internal fun copyGuarded(
     text: String,
     clipboard: androidx.compose.ui.platform.ClipboardManager,
-    snackbar: SnackbarHostState?,
-    scope: CoroutineScope,
+    toast: MochiToastState?,
     context: android.content.Context,
     copiedMessage: String,
 ) {
     if (ClipboardGuard.fits(text)) {
         clipboard.setText(AnnotatedString(text))
-        notifyCopied(snackbar, scope, context, copiedMessage)
+        notifyCopied(toast, context, copiedMessage)
     } else {
         clipboard.setText(AnnotatedString(text.take(ClipboardGuard.MAX_CLIPBOARD_CHARS)))
         notifyCopied(
-            snackbar,
-            scope,
+            toast,
             context,
             context.getString(R.string.copy_truncated),
         )
@@ -391,7 +387,7 @@ fun LevelBadge(level: LogLevel) {
     Box(
         modifier = Modifier
             .size(16.dp)
-            .clip(RoundedCornerShape(4.dp))
+            .clip(MochiRoundedRectangle(4.dp))
             .background(tint),
         contentAlignment = Alignment.Center,
     ) {

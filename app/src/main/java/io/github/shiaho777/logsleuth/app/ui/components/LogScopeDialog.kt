@@ -1,8 +1,9 @@
 package io.github.shiaho777.logsleuth.app.ui.components
 
+import ui.feice.mochi.shape.MochiRoundedRectangle
+import ui.feice.mochi.basic.MochiSurface
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -12,7 +13,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -21,17 +21,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.contentColorFor
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -45,15 +37,16 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
 import androidx.core.graphics.drawable.toBitmap
 import io.github.shiaho777.logsleuth.app.R
-import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentPanel
 import io.github.shiaho777.logsleuth.app.ui.theme.SleuthMotion
 import io.github.shiaho777.logsleuth.app.ui.theme.instrumentSurface
 import io.github.shiaho777.logsleuth.app.core.apps.AppLogGroup
@@ -61,6 +54,25 @@ import io.github.shiaho777.logsleuth.app.core.logcat.LogLevel
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import ui.feice.mochi.basic.MochiButtonGroup
+import ui.feice.mochi.basic.MochiEmptyState
+import ui.feice.mochi.basic.MochiSegmentedControl
+import ui.feice.mochi.basic.MochiSegmentedDefaults
+import ui.feice.mochi.basic.MochiSkeleton
+import ui.feice.mochi.basic.MochiTriStateCheckbox
+import ui.feice.mochi.chart.MochiChartDefaults
+import ui.feice.mochi.chart.MochiChartPoint
+import ui.feice.mochi.chart.MochiSectorChart
+import ui.feice.mochi.effect.content.MochiCounterText
+import ui.feice.mochi.list.MochiListDefaults
+import ui.feice.mochi.list.MochiListIconTile
+import ui.feice.mochi.list.MochiListLeadingStyle
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListStatusChip
+import kotlinx.collections.immutable.toImmutableList
+import kotlinx.collections.immutable.toPersistentList
+import androidx.compose.ui.semantics.contentDescription
+import kotlin.math.roundToInt
 
 /**
  * Shared "pick a scope" dialog used by both the clear and save-to-session
@@ -91,11 +103,26 @@ fun LogScopeDialog(
     var perApp by remember { mutableStateOf(initialPerApp) }
     var selected by remember { mutableStateOf(setOf<Int?>()) }
     var focusedUid by remember { mutableStateOf<Int?>(null) }
-    val focused = groups?.firstOrNull { it.uid == focusedUid } ?: groups?.firstOrNull()
+    val focused = groups?.let { list ->
+        if (focusedUid == null) list.firstOrNull() else list.firstOrNull { it.uid == focusedUid } ?: list.firstOrNull()
+    }
     val totalLines = remember(groups) { groups?.sumOf { it.total } }
     val selectedCount = remember(groups, selected) {
         groups?.filter { it.uid in selected }?.sumOf { it.total } ?: 0
     }
+    val allState = when {
+        groups.isNullOrEmpty() || selected.isEmpty() -> ToggleableState.Off
+        groups.all { it.uid in selected } -> ToggleableState.On
+        else -> ToggleableState.Indeterminate
+    }
+    val toggleAll = {
+        selected = if (allState == ToggleableState.On) {
+            emptySet()
+        } else {
+            groups?.map { it.uid }?.toSet() ?: emptySet()
+        }
+    }
+    val screenHeightDp = LocalConfiguration.current.screenHeightDp
 
     SpringDialog(
         onDismissRequest = onDismiss,
@@ -104,8 +131,8 @@ fun LogScopeDialog(
         BoxWithConstraints(
             Modifier.padding(horizontal = 16.dp).widthIn(max = 600.dp).fillMaxWidth().instrumentSurface(),
         ) {
-            val listHeight = (maxHeight * 0.52f).coerceIn(96.dp, 280.dp)
-            val stackMetrics = maxWidth < 440.dp && maxHeight >= 480.dp
+            val listHeight = (screenHeightDp * 0.52f).coerceIn(96f, 280f).dp
+            val stackMetrics = maxWidth < 440.dp && screenHeightDp >= 480
             Column(Modifier.padding(horizontal = 18.dp, vertical = 14.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(icon, contentDescription = null, tint = confirmTint)
@@ -115,9 +142,9 @@ fun LogScopeDialog(
 
                 if (tourCaption != null) {
                     Spacer(Modifier.height(10.dp))
-                    Surface(
+                    MochiSurface(
                         color = MaterialTheme.colorScheme.secondaryContainer,
-                        shape = RoundedCornerShape(10.dp),
+                        shape = MochiRoundedRectangle(12.dp),
                     ) {
                         Text(
                             text = tourCaption,
@@ -129,24 +156,18 @@ fun LogScopeDialog(
                 }
 
                 Spacer(Modifier.height(12.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(
-                        selected = !perApp,
-                        onClick = { perApp = false },
-                        label = {
-                            Text(
-                                stringResource(R.string.scope_every_app),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        },
-                    )
-                    FilterChip(
-                        selected = perApp,
-                        onClick = { perApp = true },
-                        label = { Text(stringResource(R.string.scope_per_app)) },
-                    )
-                }
+                val modeLabels = listOf(
+                    stringResource(R.string.scope_every_app),
+                    stringResource(R.string.scope_per_app),
+                )
+                MochiSegmentedControl(
+                    selectedIndex = if (perApp) 1 else 0,
+                    onSelect = { perApp = it == 1 },
+                    items = remember(modeLabels) { modeLabels.toPersistentList() },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = sleuthSegmentedColors(),
+                    behavior = MochiSegmentedDefaults.behavior(height = 40.dp, pressScale = 1.05f),
+                )
 
                 if (!perApp) {
                     Text(
@@ -165,26 +186,24 @@ fun LogScopeDialog(
                     Column {
                         Spacer(Modifier.height(10.dp))
                         when {
-                            groups == null -> Box(
-                                Modifier.fillMaxWidth().height(listHeight),
-                                contentAlignment = Alignment.Center,
+                            groups == null -> MochiSkeleton(
+                                loading = true,
+                                shape = MochiRoundedRectangle(14.dp),
+                                modifier = Modifier.fillMaxWidth().height(listHeight),
                             ) {
-                                Text(
-                                    stringResource(R.string.scope_loading),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.outline,
-                                )
+                                Column(
+                                    modifier = Modifier.fillMaxWidth().height(listHeight),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                ) {
+                                    repeat(3) {
+                                        Box(Modifier.fillMaxWidth().height(52.dp))
+                                    }
+                                }
                             }
-                            groups.isEmpty() -> Box(
-                                Modifier.fillMaxWidth().height(listHeight),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    stringResource(R.string.scope_empty),
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.outline,
-                                )
-                            }
+                            groups.isEmpty() -> MochiEmptyState(
+                                title = stringResource(R.string.scope_empty),
+                                modifier = Modifier.fillMaxWidth().height(listHeight),
+                            )
                             else -> {
                                 val toggle: (Int?) -> Unit = { uid ->
                                     focusedUid = uid
@@ -192,7 +211,15 @@ fun LogScopeDialog(
                                 }
                                 if (stackMetrics) {
                                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        ScopeAppList(groups, selected, focused?.uid, toggle, Modifier.height(listHeight * 0.6f))
+                                        ScopeAppList(
+                                            groups,
+                                            selected,
+                                            focused?.uid,
+                                            allState,
+                                            toggleAll,
+                                            toggle,
+                                            Modifier.height(listHeight * 0.6f),
+                                        )
                                         focused?.let { MetricsPane(it) }
                                     }
                                 } else {
@@ -200,7 +227,15 @@ fun LogScopeDialog(
                                         modifier = Modifier.height(listHeight),
                                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                                     ) {
-                                        ScopeAppList(groups, selected, focused?.uid, toggle, Modifier.weight(1.1f))
+                                        ScopeAppList(
+                                            groups,
+                                            selected,
+                                            focused?.uid,
+                                            allState,
+                                            toggleAll,
+                                            toggle,
+                                            Modifier.weight(1.1f),
+                                        )
                                         focused?.let {
                                             MetricsPane(it, Modifier.weight(0.9f).verticalScroll(rememberScrollState()))
                                         }
@@ -212,16 +247,17 @@ fun LogScopeDialog(
                 }
 
                 Spacer(Modifier.height(12.dp))
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    TextButton(onClick = { close(onDismiss) }) {
+                MochiButtonGroup(
+                    modifier = Modifier.fillMaxWidth(),
+                    spacing = 10.dp,
+                ) {
+                    Spacer(Modifier.weight(1f))
+                    SleuthTextButton(onClick = { close(onDismiss) }) {
                         Text(stringResource(R.string.cancel))
                     }
-                    Spacer(Modifier.width(6.dp))
-                    Button(
-                        colors = ButtonDefaults.buttonColors(
-                            containerColor = confirmTint,
-                            contentColor = contentColorFor(confirmTint),
-                        ),
+                    SleuthPrimaryButton(
+                        containerColor = confirmTint,
+                        contentColor = contentColorFor(confirmTint),
                         enabled = if (perApp) {
                             selected.isNotEmpty()
                         } else {
@@ -246,16 +282,36 @@ fun LogScopeDialog(
     }
 }
 
+private val CountValueFormatter: (Float) -> String = { it.roundToInt().toString() }
+
 @Composable
 private fun ScopeAppList(
     groups: List<AppLogGroup>,
     selected: Set<Int?>,
     focusedUid: Int?,
+    allState: ToggleableState,
+    onToggleAll: () -> Unit,
     onToggle: (Int?) -> Unit,
     modifier: Modifier,
 ) {
-    InstrumentPanel(modifier.fillMaxWidth()) {
+    MochiSurface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MochiRoundedRectangle(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
         LazyColumn(Modifier.fillMaxWidth().padding(4.dp)) {
+            item(key = "select-all") {
+                MochiListRow(
+                    title = stringResource(R.string.select_all),
+                    onClick = onToggleAll,
+                    trailing = {
+                        MochiTriStateCheckbox(state = allState, onClick = null)
+                    },
+                    toggleableState = allState,
+                    role = Role.Checkbox,
+                )
+            }
             items(groups, key = { it.uid ?: -1 }) { group ->
                 AppScopeRow(
                     group = group,
@@ -280,38 +336,22 @@ private fun AppScopeRow(
     } else {
         Color.Transparent
     }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    MochiListRow(
+        title = group.label,
+        subtitle = stringResource(R.string.scope_lines, group.total),
+        leading = { AppBadge(group.packageName, group.label) },
+        leadingStyle = MochiListLeadingStyle.Tile,
+        leadingSize = 28.dp,
+        checked = checked,
+        selected = focused,
+        toggleableState = ToggleableState(checked),
+        role = Role.Checkbox,
+        onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.small)
-            .background(bg)
-            .toggleable(value = checked, role = Role.Checkbox, onValueChange = { onClick() })
-            .heightIn(min = 48.dp)
-            .padding(vertical = 5.dp, horizontal = 4.dp),
-    ) {
-        Checkbox(
-            checked = checked,
-            onCheckedChange = null,
-            modifier = Modifier.size(20.dp),
-        )
-        Spacer(Modifier.width(6.dp))
-        AppBadge(group.packageName, group.label)
-        Spacer(Modifier.width(8.dp))
-        Column(Modifier.weight(1f)) {
-            Text(
-                group.label,
-                style = MaterialTheme.typography.labelMedium,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                stringResource(R.string.scope_lines, group.total),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.outline,
-            )
-        }
-    }
+            .clip(MochiRoundedRectangle(14.dp))
+            .background(bg),
+    )
 }
 
 /** App icon when the uid resolved to a package; a letter tile otherwise. */
@@ -326,23 +366,26 @@ private fun AppBadge(packageName: String?, label: String) {
         }
     }
     if (icon != null) {
-        androidx.compose.foundation.Image(
-            bitmap = icon,
-            contentDescription = null,
-            modifier = Modifier.size(22.dp).clip(RoundedCornerShape(5.dp)),
-        )
+        MochiListIconTile(
+            containerColor = Color.Transparent,
+            contentColor = MaterialTheme.colorScheme.primary,
+            size = 28.dp,
+        ) {
+            androidx.compose.foundation.Image(
+                bitmap = icon,
+                contentDescription = null,
+                modifier = Modifier.size(28.dp).clip(MochiRoundedRectangle(MochiListDefaults.LeadingCorner)),
+            )
+        }
     } else {
-        Box(
-            Modifier
-                .size(22.dp)
-                .clip(RoundedCornerShape(5.dp))
-                .background(MaterialTheme.colorScheme.secondaryContainer),
-            contentAlignment = Alignment.Center,
+        MochiListIconTile(
+            containerColor = MaterialTheme.colorScheme.secondaryContainer,
+            contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+            size = 28.dp,
         ) {
             Text(
                 label.firstOrNull()?.uppercase() ?: "?",
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                style = MaterialTheme.typography.labelMedium,
             )
         }
     }
@@ -352,7 +395,12 @@ private fun AppBadge(packageName: String?, label: String) {
 @Composable
 private fun MetricsPane(group: AppLogGroup, modifier: Modifier = Modifier) {
     val timeFmt = remember { SimpleDateFormat("HH:mm:ss", Locale.US) }
-    InstrumentPanel(modifier.fillMaxWidth()) {
+    MochiSurface(
+        modifier = modifier.fillMaxWidth(),
+        shape = MochiRoundedRectangle(18.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
         Column(Modifier.fillMaxWidth().padding(10.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             Text(
                 group.label,
@@ -371,21 +419,66 @@ private fun MetricsPane(group: AppLogGroup, modifier: Modifier = Modifier) {
                     )
                 }
             }
-            LevelBar(group)
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text(stringResource(R.string.scope_lines, group.total), style = MaterialTheme.typography.labelMedium)
+            val levelColors = LogLevel.entries.map { levelColor(it) }
+            val activeLevels = remember(group) {
+                LogLevel.entries.filter { group.levelCounts[it.ordinal] > 0 }
+            }
+            if (activeLevels.isNotEmpty()) {
+                val points = remember(group, levelColors) {
+                    activeLevels.map { level ->
+                        MochiChartPoint(
+                            label = level.letter.toString(),
+                            value = group.levelCounts[level.ordinal].toFloat(),
+                            color = levelColors[level.ordinal],
+                        )
+                    }.toImmutableList()
+                }
+                MochiSectorChart(
+                    points = points,
+                    modifier = Modifier.fillMaxWidth().height(140.dp),
+                    innerRadiusRatio = 0.66f,
+                    valueFormatter = CountValueFormatter,
+                    behavior = MochiChartDefaults.behavior(keepSelection = true, animate = false),
+                ) { selected ->
+                    val level = selected?.let { activeLevels.getOrNull(it) }
+                    val count = level?.let { group.levelCounts[it.ordinal] } ?: group.total
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(1.dp),
+                    ) {
+                        MochiCounterText(
+                            value = count.toLong(),
+                            style = MaterialTheme.typography.titleMedium,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = level?.let { levelName(it) } ?: stringResource(R.string.filter_levels),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                MochiListStatusChip(
+                    text = stringResource(R.string.scope_lines, group.total),
+                    containerColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                )
                 if (group.errors > 0) {
-                    Text(
-                        stringResource(R.string.scope_errors, group.errors),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = levelColor(LogLevel.E),
+                    MochiListStatusChip(
+                        text = stringResource(R.string.scope_errors, group.errors),
+                        containerColor = levelColor(LogLevel.E).copy(alpha = 0.16f),
+                        contentColor = levelColor(LogLevel.E),
                     )
                 }
                 if (group.warns > 0) {
-                    Text(
-                        stringResource(R.string.scope_warns, group.warns),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = levelColor(LogLevel.W),
+                    MochiListStatusChip(
+                        text = stringResource(R.string.scope_warns, group.warns),
+                        containerColor = levelColor(LogLevel.W).copy(alpha = 0.16f),
+                        contentColor = levelColor(LogLevel.W),
                     )
                 }
             }
@@ -397,29 +490,3 @@ private fun MetricsPane(group: AppLogGroup, modifier: Modifier = Modifier) {
         }
     }
 }
-
-/** Proportional per-level strip — one glance tells the app's log mix. */
-@Composable
-private fun LevelBar(group: AppLogGroup) {
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .height(8.dp)
-            .clip(RoundedCornerShape(4.dp)),
-    ) {
-        for (level in LogLevel.entries) {
-            val n = group.levelCounts[level.ordinal]
-            if (n > 0) {
-                Box(
-                    Modifier
-                        .weight(n.toFloat())
-                        .height(8.dp)
-                        .background(levelColorOf(level)),
-                )
-            }
-        }
-    }
-}
-
-@Composable
-private fun levelColorOf(level: LogLevel): Color = levelColor(level)

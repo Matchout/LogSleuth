@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -50,6 +51,12 @@ class SessionsViewModel @Inject constructor(
      * line count instead of the DB's stale 0 (written only on finish). */
     val recording: StateFlow<RecordingState> = recordingManager.state
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), RecordingState())
+
+    /** Changes only when a recording starts, stops, or switches session. */
+    val liveSessionId: StateFlow<Long?> = recording
+        .map { if (it.isRecording) it.sessionId else null }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     /** Session hidden pending the undo window; deleted for real on expiry. */
     private val _pendingDelete = MutableStateFlow<SessionEntity?>(null)

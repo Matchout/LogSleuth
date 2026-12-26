@@ -1,8 +1,8 @@
 package io.github.shiaho777.logsleuth.app.ui.setup
 
+import ui.feice.mochi.basic.MochiSurface
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -19,37 +18,43 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.ArrowForward
 import androidx.compose.material.icons.automirrored.outlined.Article
-import androidx.compose.material.icons.outlined.History
-import androidx.compose.material.icons.outlined.FolderOpen
 import androidx.compose.material.icons.outlined.FiberManualRecord
-import androidx.compose.material3.Button
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.outlined.FolderOpen
+import androidx.compose.material.icons.outlined.History
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.shiaho777.logsleuth.app.R
 import io.github.shiaho777.logsleuth.app.core.importer.LogImporter
-import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentPanel
 import io.github.shiaho777.logsleuth.app.ui.theme.SleuthGraphic
 import io.github.shiaho777.logsleuth.app.ui.theme.SleuthMark
+import io.github.shiaho777.logsleuth.app.ui.theme.sleuthCardColor
+import ui.feice.mochi.basic.MochiButton
+import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.list.MochiListDefaults
+import ui.feice.mochi.list.MochiListIconTile
+import ui.feice.mochi.list.MochiListLeadingStyle
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
+import ui.feice.mochi.shape.MochiRoundedRectangle
+import ui.feice.mochi.basic.MochiMorphIndicator
 
 @Composable
 fun WelcomeScreen(
@@ -87,63 +92,75 @@ fun WelcomeScreen(
                     style = MaterialTheme.typography.titleLarge,
                 )
             }
-            Surface(
-                shape = MaterialTheme.shapes.large,
-                color = MaterialTheme.colorScheme.primaryContainer,
-                contentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+            val onPrimary = MaterialTheme.colorScheme.onPrimary
+            MochiSurface(
+                shape = MochiRoundedRectangle(26.dp),
+                color = sleuthCardColor(),
+                contentColor = MaterialTheme.colorScheme.onSurface,
             ) {
                 Column(
-                    Modifier.fillMaxWidth().padding(16.dp),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                    Modifier.fillMaxWidth().padding(20.dp),
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         Text(
                             stringResource(R.string.welcome_sample_preview),
                             modifier = Modifier.weight(1f),
-                            style = MaterialTheme.typography.titleMedium,
+                            style = MaterialTheme.typography.headlineLarge,
                         )
-                        SleuthGraphic(R.drawable.sleuth_welcome, Modifier.size(72.dp))
+                        MochiListIconTile(
+                            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
+                            contentColor = MaterialTheme.colorScheme.primary,
+                            size = 96.dp,
+                            cornerRadius = 28.dp,
+                        ) {
+                            SleuthGraphic(
+                                R.drawable.sleuth_welcome,
+                                Modifier.size(60.dp),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                        }
                     }
-                    Button(
+                    MochiButton(
                         onClick = viewModel::openExample,
                         enabled = !state.opening,
-                        modifier = Modifier.heightIn(min = 48.dp),
+                        style = MochiButtonStyle.Filled,
+                        modifier = Modifier.fillMaxWidth(),
+                        minHeight = 52.dp,
                     ) {
-                        Icon(Icons.AutoMirrored.Outlined.Article, null, Modifier.size(18.dp))
+                        Icon(Icons.AutoMirrored.Outlined.Article, null, Modifier.size(20.dp), tint = onPrimary)
                         Spacer(Modifier.width(8.dp))
-                        Text(stringResource(R.string.welcome_example))
+                        Text(stringResource(R.string.welcome_example), color = onPrimary, style = MaterialTheme.typography.labelLarge)
                     }
                 }
             }
-            InstrumentPanel(Modifier.fillMaxWidth()) {
-                Column {
-                    WelcomeAction(
-                        icon = Icons.Outlined.FolderOpen,
-                        label = stringResource(R.string.welcome_import),
-                        enabled = !state.opening,
-                        onClick = { importLauncher.launch(LogImporter.documentTypes()) },
-                    )
-                    HorizontalDivider(
-                        modifier = Modifier.padding(horizontal = 16.dp),
-                        color = MaterialTheme.colorScheme.outlineVariant,
-                    )
-                    WelcomeAction(
-                        icon = Icons.Outlined.History,
-                        label = stringResource(R.string.welcome_saved_sessions),
-                        enabled = !state.opening,
-                        onClick = onOpenSessions,
-                    )
-                }
+            MochiListSection {
+                WelcomeAction(
+                    icon = Icons.Outlined.FolderOpen,
+                    label = stringResource(R.string.welcome_import),
+                    enabled = !state.opening,
+                    tileColor = MaterialTheme.colorScheme.primary,
+                    onClick = { importLauncher.launch(LogImporter.documentTypes()) },
+                )
+                WelcomeAction(
+                    icon = Icons.Outlined.History,
+                    label = stringResource(R.string.welcome_saved_sessions),
+                    enabled = !state.opening,
+                    tileColor = MaterialTheme.colorScheme.tertiary,
+                    onClick = onOpenSessions,
+                )
             }
-            InstrumentPanel(Modifier.fillMaxWidth()) {
+            MochiListSection {
                 WelcomeAction(
                     icon = Icons.Outlined.FiberManualRecord,
                     label = stringResource(R.string.welcome_capture),
                     enabled = !state.opening,
+                    tileColor = MaterialTheme.colorScheme.secondary,
                     onClick = onOpenSetup,
                 )
             }
             if (state.opening) {
+                MochiMorphIndicator(Modifier.align(Alignment.CenterHorizontally))
                 Text(
                     stringResource(R.string.welcome_opening),
                     modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
@@ -163,23 +180,23 @@ private fun WelcomeAction(
     icon: ImageVector,
     label: String,
     enabled: Boolean,
+    tileColor: Color,
     onClick: () -> Unit,
 ) {
-    val colors = MaterialTheme.colorScheme
-    Row(
-        modifier = Modifier.fillMaxWidth().heightIn(min = 56.dp)
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
-            .padding(horizontal = 16.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Icon(icon, contentDescription = null, tint = if (enabled) colors.primary else colors.onSurfaceVariant)
-        Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.labelLarge)
-        Icon(
-            Icons.AutoMirrored.Outlined.ArrowForward,
-            contentDescription = null,
-            tint = colors.onSurfaceVariant,
-            modifier = Modifier.size(18.dp),
-        )
-    }
+    MochiListRow(
+        title = label,
+        onClick = onClick,
+        enabled = enabled,
+        leading = {
+            MochiListIconTile(
+                containerColor = tileColor.copy(alpha = 0.16f),
+                contentColor = tileColor,
+                size = MochiListDefaults.LeadingSize,
+            ) {
+                Icon(icon, null, Modifier.size(17.dp), tint = tileColor)
+            }
+        },
+        chevron = true,
+        leadingStyle = MochiListLeadingStyle.Tile,
+    )
 }

@@ -1,69 +1,55 @@
 package io.github.shiaho777.logsleuth.app.ui.report
 
+import ui.feice.mochi.basic.rememberMochiToastState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import io.github.shiaho777.logsleuth.app.ui.components.sleuthSegmentedColors
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.BugReport
-import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ChevronLeft
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.FiberManualRecord
-import androidx.compose.material.icons.outlined.Assignment
+import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.outlined.FolderZip
-import androidx.compose.material.icons.outlined.Subject
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Stop
-import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.ListItem
-import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,27 +60,52 @@ import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.progressBarRangeInfo
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import io.github.shiaho777.logsleuth.app.R
+import ui.feice.mochi.shape.MochiRoundedRectangle
 import io.github.shiaho777.logsleuth.app.core.apps.AppChoice
 import io.github.shiaho777.logsleuth.app.core.export.SessionExporter
 import io.github.shiaho777.logsleuth.app.ui.components.LocalAppIconCache
+import io.github.shiaho777.logsleuth.app.ui.components.SearchField
 import io.github.shiaho777.logsleuth.app.ui.guide.LocalTourController
 import io.github.shiaho777.logsleuth.app.ui.guide.tourTarget
-import kotlinx.coroutines.launch
-import io.github.shiaho777.logsleuth.app.ui.components.SearchField
 import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentPanel
 import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentTopBar
 import io.github.shiaho777.logsleuth.app.ui.theme.SleuthGraphic
 import io.github.shiaho777.logsleuth.app.ui.theme.SleuthMotion
+import kotlinx.coroutines.launch
+import ui.feice.mochi.basic.MochiAvatarButton
+import ui.feice.mochi.basic.MochiButtonDefaults
+import ui.feice.mochi.basic.MochiEmptyState
+import ui.feice.mochi.basic.MochiEmptyStateDefaults
+import ui.feice.mochi.basic.MochiNotificationHost
+import ui.feice.mochi.basic.rememberMochiNotificationState
+import ui.feice.mochi.basic.MochiSkeleton
+import ui.feice.mochi.basic.MochiTaskProgressCard
+import ui.feice.mochi.list.MochiListDefaults
+import ui.feice.mochi.list.MochiListIconTile
+import ui.feice.mochi.list.MochiListLeadingStyle
+import ui.feice.mochi.list.MochiListRow
+import io.github.shiaho777.logsleuth.app.ui.theme.sleuthCardColor
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthOutlinedButton
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthPrimaryButton
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthTextButton
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthToastHost
+import ui.feice.mochi.basic.MochiSegmentedControl
+import ui.feice.mochi.basic.MochiSegmentedDefaults
+import ui.feice.mochi.basic.MochiButtonGroup
+import kotlinx.collections.immutable.toPersistentList
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthTonalButton
+import androidx.compose.material.icons.outlined.Info
 
 /**
  * Guided 3-step bug-report flow: pick app → reproduce while recording →
@@ -113,9 +124,39 @@ fun ReportScreen(
     val ui by viewModel.ui.collectAsState()
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { viewModel.refreshApps() }
     val scope = rememberCoroutineScope()
-    val snackbar = remember { SnackbarHostState() }
+    val toast = rememberMochiToastState()
+    val notification = rememberMochiNotificationState()
     val shareFailedMsg = stringResource(R.string.share_failed)
     val launchFailedMsg = stringResource(R.string.report_open_target_failed)
+    val crashNotificationTitle = stringResource(R.string.report_crash_notification_title)
+    val crashNotificationText = ui.crashCaught?.let {
+        stringResource(R.string.report_crash_notification_text, it)
+    }.orEmpty()
+    LaunchedEffect(ui.crashCaught) {
+        if (ui.crashCaught == null) return@LaunchedEffect
+        val localPackage = if (ui.sourceEndpoint == null) ui.selectedApp?.packageName else null
+        notification.show(
+            title = crashNotificationTitle,
+            message = crashNotificationText,
+            icon = {
+                val appIcon = localPackage?.let { LocalAppIconCache.current?.iconForPackage(it) }
+                if (appIcon != null) {
+                    Image(
+                        bitmap = appIcon,
+                        contentDescription = null,
+                        modifier = Modifier.size(38.dp).clip(MochiRoundedRectangle(10.dp)),
+                    )
+                } else {
+                    SleuthGraphic(
+                        R.drawable.sleuth_crash,
+                        Modifier.size(32.dp),
+                        tint = MaterialTheme.colorScheme.error,
+                    )
+                }
+            },
+            durationMillis = 4_200L,
+        )
+    }
 
     // Tour hook: the overlay picks the first app and steps the wizard
     // forward so the user sees the reproduce stage, then backs out.
@@ -142,11 +183,11 @@ fun ReportScreen(
         }
     }
 
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
-            InstrumentTopBar(title = { Text(stringResource(R.string.nav_report)) })
+            InstrumentTopBar(title = stringResource(R.string.nav_report))
         },
-        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(
             Modifier
@@ -187,7 +228,7 @@ fun ReportScreen(
                             onOpenSetup = onOpenSetup,
                             onOpenStream = onOpenStream,
                             onOpenTarget = {
-                                if (!viewModel.openTarget()) scope.launch { snackbar.showSnackbar(launchFailedMsg) }
+                                if (!viewModel.openTarget()) scope.launch { toast.show(launchFailedMsg) }
                             },
                         )
 
@@ -199,7 +240,7 @@ fun ReportScreen(
                                 onPreview = { onPreviewSession(session.id) },
                                 onShare = { format ->
                                     viewModel.share(format) { result ->
-                                        result.onFailure { scope.launch { snackbar.showSnackbar(shareFailedMsg) } }
+                                        result.onFailure { scope.launch { toast.show(shareFailedMsg) } }
                                     }
                                 },
                                 onKeep = {
@@ -213,44 +254,34 @@ fun ReportScreen(
             }
         }
     }
+        SleuthToastHost(toast)
+        MochiNotificationHost(notification)
+    }
 }
 
 @Composable
 private fun StepHeader(step: Int) {
     val description = stringResource(R.string.step_counter, step)
-    val labels = listOf(R.string.report_phase_app, R.string.report_phase_record, R.string.report_phase_report)
-    val icons = listOf(Icons.Default.Apps, Icons.Default.FiberManualRecord, Icons.Outlined.Assignment)
-    val colors = MaterialTheme.colorScheme
-    InstrumentPanel(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 14.dp)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(4.dp)
-                .semantics(mergeDescendants = true) {
-                    contentDescription = description
-                    progressBarRangeInfo = ProgressBarRangeInfo(step.toFloat(), 0f..3f, 2)
-                },
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
-            labels.forEachIndexed { index, label ->
-                val current = index + 1 == step
-                val complete = index + 1 < step
-                val tint = if (current || complete) colors.primary else colors.onSurfaceVariant
-                Column(
-                    modifier = Modifier.weight(1f)
-                        .background(if (current) colors.primaryContainer else colors.surfaceContainerLow, MaterialTheme.shapes.medium)
-                        .padding(horizontal = 4.dp, vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Icon(
-                        if (complete) Icons.Default.CheckCircle else icons[index],
-                        contentDescription = null,
-                        tint = tint,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Text(stringResource(label), color = tint, style = MaterialTheme.typography.labelMedium)
-                }
-            }
-        }
+    val labels = listOf(
+        stringResource(R.string.report_phase_app),
+        stringResource(R.string.report_phase_record),
+        stringResource(R.string.report_phase_report),
+    )
+    Box(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 10.dp)
+            .semantics(mergeDescendants = true) {
+                contentDescription = description
+                progressBarRangeInfo = ProgressBarRangeInfo(step.toFloat(), 0f..3f, 2)
+            },
+    ) {
+        MochiSegmentedControl(
+            selectedIndex = (step - 1).coerceIn(0, labels.lastIndex),
+            onSelect = {},
+            items = labels.toPersistentList(),
+            modifier = Modifier.fillMaxWidth(),
+            colors = sleuthSegmentedColors(),
+            behavior = MochiSegmentedDefaults.behavior(height = 40.dp, segmentPadding = 8.dp, pressScale = 1f, gel = 0f),
+        )
     }
 }
 
@@ -279,7 +310,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.StepPickApp(
         label = stringResource(R.string.report_search_apps),
     )
     LazyColumn(
-        modifier = Modifier.weight(1f).padding(top = 8.dp).selectableGroup(),
+        modifier = Modifier.weight(1f).padding(top = 8.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         if (!ui.hasAccess) {
@@ -292,17 +323,27 @@ private fun androidx.compose.foundation.layout.ColumnScope.StepPickApp(
             }
         }
         if (ui.appsLoading) {
-            item {
-                Box(Modifier.fillMaxWidth().padding(16.dp), contentAlignment = Alignment.Center) {
-                    CircularProgressIndicator(Modifier.size(24.dp))
+            items(3) {
+                MochiSkeleton(
+                    loading = true,
+                    shape = MochiRoundedRectangle(22.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Box(Modifier.fillMaxWidth().height(66.dp))
                 }
             }
         } else if (filtered.isEmpty()) {
             item {
-                Text(
-                    stringResource(if (query.isBlank()) R.string.report_no_apps else R.string.report_no_matches),
-                    modifier = Modifier.padding(16.dp),
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                MochiEmptyState(
+                    title = stringResource(if (query.isBlank()) R.string.report_no_apps else R.string.report_no_matches),
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                    icon = {
+                        SleuthGraphic(
+                            if (query.isBlank()) R.drawable.sleuth_archive else R.drawable.sleuth_search,
+                            Modifier.size(MochiEmptyStateDefaults.IconSize),
+                            tint = MaterialTheme.colorScheme.primary,
+                        )
+                    },
                 )
             }
         }
@@ -314,52 +355,24 @@ private fun androidx.compose.foundation.layout.ColumnScope.StepPickApp(
         items(filtered.size, key = { filtered[it].packageName }) { i ->
             val app = filtered[i]
             val selected = app.packageName == ui.selectedApp?.packageName
-            ListItem(
-                headlineContent = {
-                    Text(
-                        app.label,
-                        style = MaterialTheme.typography.bodyLarge,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                supportingContent = {
-                    Text(
-                        app.packageName,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                },
-                leadingContent = {
-                    ReportAppIcon(app, local = ui.sourceEndpoint == null)
-                },
-                trailingContent = if (selected) {
-                    { Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary) }
-                } else null,
-                colors = ListItemDefaults.colors(
-                    containerColor = if (selected) {
-                        MaterialTheme.colorScheme.primaryContainer
-                    } else {
-                        MaterialTheme.colorScheme.surfaceContainerLow
-                    },
+            MochiListRow(
+                title = app.label,
+                subtitle = app.packageName,
+                onClick = { onSelect(app) },
+                leading = { ReportAppIcon(app, local = ui.sourceEndpoint == null, size = 34.dp) },
+                leadingStyle = MochiListLeadingStyle.Tile,
+                leadingSize = 34.dp,
+                checked = selected,
+                selected = selected,
+                modifier = Modifier.fillMaxWidth().clip(MochiRoundedRectangle(22.dp)).background(if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f) else sleuthCardColor()).animateItem(),
+                colors = MochiListDefaults.colors(
+                    container = if (selected) MaterialTheme.colorScheme.primary.copy(alpha = 0.10f) else sleuthCardColor(),
                 ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(MaterialTheme.shapes.large)
-                    .border(
-                        1.dp,
-                        if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant,
-                        MaterialTheme.shapes.large,
-                    )
-                    .selectable(selected = selected, role = Role.RadioButton, onClick = { onSelect(app) })
-                    .animateItem(),
             )
         }
     }
     Row(Modifier.fillMaxWidth().padding(vertical = 12.dp), horizontalArrangement = Arrangement.End) {
-        Button(onClick = onNext, enabled = ui.selectedApp != null && !ui.appsLoading) {
+        SleuthPrimaryButton(onClick = onNext, enabled = ui.selectedApp != null && !ui.appsLoading) {
             Text(stringResource(R.string.report_next))
             Icon(Icons.Default.ChevronRight, contentDescription = null)
         }
@@ -386,7 +399,7 @@ private fun androidx.compose.foundation.layout.ColumnScope.StepReproduce(
         InstrumentPanel(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    ui.selectedApp?.let { ReportAppIcon(it, local = ui.sourceEndpoint == null) }
+                    ui.selectedApp?.let { ReportAppIcon(it, local = ui.sourceEndpoint == null, size = 36.dp) }
                     Spacer(Modifier.width(10.dp))
                     Column {
                         Text(
@@ -418,31 +431,27 @@ private fun androidx.compose.foundation.layout.ColumnScope.StepReproduce(
     }
     when {
         ui.isStarting || ui.isFinishing -> {
-            Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
-                Text(stringResource(if (ui.isStarting) R.string.report_starting else R.string.report_finishing))
-            }
+            MochiTaskProgressCard(
+                title = stringResource(if (ui.isStarting) R.string.report_starting else R.string.report_finishing),
+                progress = null,
+                modifier = Modifier.padding(vertical = 8.dp),
+            )
         }
 
         ui.isRecording -> {
-            Text(
-                stringResource(R.string.report_recording_active, ui.recordedLines),
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.error,
-                modifier = Modifier.align(Alignment.CenterHorizontally).padding(bottom = 8.dp),
+            MochiTaskProgressCard(
+                title = stringResource(R.string.session_recording_live),
+                progress = null,
+                status = stringResource(R.string.report_recording_active, ui.recordedLines),
+                modifier = Modifier.padding(bottom = 8.dp),
             )
             if (ui.sourceEndpoint == null) {
-                OutlinedButton(onClick = onOpenTarget, modifier = Modifier.fillMaxWidth()) {
+                SleuthOutlinedButton(onClick = onOpenTarget, modifier = Modifier.fillMaxWidth()) {
                     Text(stringResource(R.string.report_open_target))
                 }
-            } else {
-                Text(
-                    stringResource(R.string.report_reproduce_on_device),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(bottom = 8.dp),
-                )
+                Spacer(Modifier.height(10.dp))
             }
-            Button(onClick = onStopShare, modifier = Modifier.fillMaxWidth()) {
+            SleuthPrimaryButton(onClick = onStopShare, modifier = Modifier.fillMaxWidth()) {
                 Icon(Icons.Default.Stop, contentDescription = null)
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.report_stop_share))
@@ -461,13 +470,13 @@ private fun androidx.compose.foundation.layout.ColumnScope.StepReproduce(
             onAction = onOpenSetup,
         )
 
-        else -> Button(onClick = onStart, enabled = !ui.appsLoading, modifier = Modifier.fillMaxWidth()) {
+        else -> SleuthPrimaryButton(onClick = onStart, enabled = !ui.appsLoading, modifier = Modifier.fillMaxWidth()) {
             Icon(Icons.Default.FiberManualRecord, contentDescription = null)
             Spacer(Modifier.width(6.dp))
             Text(stringResource(R.string.report_start_recording))
         }
     }
-    TextButton(
+    SleuthTextButton(
         onClick = onBack,
         enabled = !ui.isStarting && !ui.isRecording && !ui.isFinishing,
         modifier = Modifier.align(Alignment.CenterHorizontally),
@@ -511,7 +520,7 @@ private fun StepShare(
             }
         }
 
-        Button(
+        SleuthPrimaryButton(
             onClick = onPreview,
             modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
         ) {
@@ -519,35 +528,33 @@ private fun StepShare(
             Spacer(Modifier.width(8.dp))
             Text(stringResource(R.string.report_preview))
         }
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            OutlinedButton(
+        MochiButtonGroup(
+            modifier = Modifier.fillMaxWidth(),
+            spacing = 10.dp,
+        ) {
+            SleuthTonalButton(
                 onClick = { onShare(SessionExporter.Format.ZIP) },
                 enabled = !exporting,
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                modifier = Modifier.weight(1f),
             ) {
-                Icon(Icons.Outlined.FolderZip, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.report_share_zip))
+                Text(stringResource(R.string.report_share_zip), maxLines = 1)
             }
-            OutlinedButton(
+            SleuthTonalButton(
                 onClick = { onShare(SessionExporter.Format.TXT) },
                 enabled = !exporting,
-                modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                modifier = Modifier.weight(1f),
             ) {
-                Icon(Icons.Outlined.Subject, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(6.dp))
-                Text(stringResource(R.string.report_share_txt))
+                Text(stringResource(R.string.report_share_txt), maxLines = 1)
             }
         }
         if (exporting) {
-            Text(
-                stringResource(R.string.report_exporting),
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.align(Alignment.CenterHorizontally),
+            MochiTaskProgressCard(
+                title = stringResource(R.string.report_exporting),
+                progress = null,
+                modifier = Modifier.fillMaxWidth(),
             )
         }
-        TextButton(onClick = onKeep, enabled = !exporting, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+        SleuthTextButton(onClick = onKeep, enabled = !exporting, modifier = Modifier.align(Alignment.CenterHorizontally)) {
             Icon(Icons.Outlined.FolderOpen, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(6.dp))
             Text(stringResource(R.string.report_keep))
@@ -579,10 +586,17 @@ private fun ReportCrashLabel(app: String, modifier: Modifier = Modifier) {
 
 @Composable
 private fun ReportNotice(text: String, action: String, onAction: () -> Unit) {
-    InstrumentPanel(Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
-        Column(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
-            Text(text, style = MaterialTheme.typography.bodyMedium)
-            TextButton(onClick = onAction) { Text(action) }
+    InstrumentPanel(Modifier.fillMaxWidth().padding(vertical = 6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Icon(Icons.Outlined.Info, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
+            Text(text, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+            SleuthTextButton(onClick = onAction, contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 8.dp)) {
+                Text(action, maxLines = 1)
+            }
         }
     }
 }
@@ -614,27 +628,21 @@ private fun RecentAppRow(
         LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             items(apps, key = { it.packageName }) { app ->
                 val selected = app == selectedApp
-                val shape = MaterialTheme.shapes.large
                 val colors = MaterialTheme.colorScheme
-                Box(
-                    modifier = Modifier
-                        .size(52.dp)
-                        .clip(shape)
-                        .background(if (selected) colors.primaryContainer else colors.surfaceContainerLow)
-                        .border(1.dp, if (selected) colors.primary else colors.outlineVariant, shape)
-                        .selectable(selected = selected, role = Role.RadioButton, onClick = { onSelect(app) })
-                        .semantics { contentDescription = if (local) "${app.label}, ${app.packageName}" else app.packageName },
-                    contentAlignment = Alignment.Center,
+                MochiAvatarButton(
+                    onClick = { onSelect(app) },
+                    size = 52.dp,
+                    inset = 6.dp,
+                    colors = MochiButtonDefaults.barColors().copy(
+                        container = if (selected) colors.primaryContainer else colors.surfaceContainerLow,
+                        content = if (selected) colors.onPrimaryContainer else colors.onSurface,
+                    ),
+                    modifier = Modifier.semantics {
+                        contentDescription = if (local) "${app.label}, ${app.packageName}" else app.packageName
+                        this.selected = selected
+                    },
                 ) {
-                    if (local) {
-                        ReportAppIcon(app, local = true)
-                    } else {
-                        Text(
-                            app.packageName.substringAfterLast('.').take(2).uppercase(),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = colors.onSurface,
-                        )
-                    }
+                    ReportAppAvatar(app, local)
                 }
             }
         }
@@ -642,16 +650,47 @@ private fun RecentAppRow(
 }
 
 @Composable
-private fun ReportAppIcon(app: AppChoice, local: Boolean) {
+private fun ReportAppAvatar(app: AppChoice, local: Boolean) {
     val bitmap = if (local) LocalAppIconCache.current?.iconForPackage(app.packageName) else null
     if (bitmap != null) {
-        Image(bitmap, contentDescription = null, modifier = Modifier.size(32.dp).clip(MaterialTheme.shapes.extraSmall))
-    } else {
+        Image(bitmap, contentDescription = null, modifier = Modifier.size(40.dp))
+    } else if (local) {
         Icon(
             Icons.Default.Apps,
             contentDescription = null,
             tint = MaterialTheme.colorScheme.primary,
-            modifier = Modifier.size(32.dp).padding(4.dp),
+            modifier = Modifier.size(24.dp),
         )
+    } else {
+        Text(
+            app.packageName.substringAfterLast('.').take(2).uppercase(),
+            style = MaterialTheme.typography.titleSmall,
+        )
+    }
+}
+
+@Composable
+private fun ReportAppIcon(app: AppChoice, local: Boolean, size: Dp = 32.dp) {
+    val bitmap = if (local) LocalAppIconCache.current?.iconForPackage(app.packageName) else null
+    if (bitmap != null) {
+        Image(
+            bitmap,
+            contentDescription = null,
+            modifier = Modifier.size(size).clip(MochiRoundedRectangle(size * 0.2237f)),
+        )
+    } else {
+        MochiListIconTile(
+            containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+            contentColor = MaterialTheme.colorScheme.primary,
+            size = size,
+            cornerRadius = size * 0.2237f,
+        ) {
+            Icon(
+                Icons.Default.Apps,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.primary,
+                modifier = Modifier.size(size * 0.55f),
+            )
+        }
     }
 }

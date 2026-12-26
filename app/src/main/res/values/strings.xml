@@ -71,6 +71,10 @@
     <string name="filter_rules_help">How rules work</string>
     <string name="filter_toggle_named">Enable %1$s</string>
     <string name="filter_rule_settings">Preset settings</string>
+    <string name="filter_name_required">Give this preset a name to save it.</string>
+    <string name="filter_ready">Ready to save and use with the live stream.</string>
+    <string name="filter_preset_inactive">Save as a preset; enable it later or apply it manually.</string>
+    <string name="filter_no_conditions">Add a condition for this rule to affect the live stream.</string>
     <string name="filter_match_scope">Log scope</string>
     <string name="filter_match_content">Message and tag</string>
     <string name="filter_match_process">Process identifiers</string>
@@ -83,6 +87,7 @@
     <string name="filter_expand">More filter fields</string>
     <string name="filter_levels">Log levels</string>
     <string name="filter_levels_all">All levels</string>
+    <string name="filter_levels_partial">%1$d of %2$d levels</string>
     <string name="filter_empty_fields">Empty fields are ignored when matching. In the Tag field, (empty) selects lines with no tag.</string>
     <string name="filter_regex_invalid">Invalid regular expression</string>
     <string name="filter_query_multi_hint">Separate words with spaces — a line must contain all of them.</string>
@@ -293,6 +298,8 @@
     <string name="report_stop_share">Finish recording</string>
     <string name="report_recording_active">Recording · %1$d lines</string>
     <string name="report_crash_caught">Crash detected in %1$s — captured automatically</string>
+    <string name="report_crash_notification_title">Crash captured</string>
+    <string name="report_crash_notification_text">%1$s stopped with a crash. Logs and surrounding context were saved.</string>
     <string name="report_keep">View in Sessions</string>
     <string name="report_back">Back</string>
     <string name="report_next">Next</string>
@@ -435,6 +442,7 @@
     <!-- Crash blacklist and boot watch -->
     <string name="crash_ignore">Ignore this app</string>
     <string name="crash_unignore">Stop ignoring</string>
+    <string name="crash_copy_package">Copy package name</string>
     <string name="crash_ignored">Crashes from %1$s will be ignored</string>
     <string name="crash_unignored">Crashes from %1$s will be recorded again</string>
     <string name="settings_crash_blacklist">Ignored apps</string>
@@ -502,6 +510,8 @@
     <string name="save_to">Save to file</string>
     <string name="settings_date_pattern">Custom date pattern</string>
     <string name="settings_time_pattern">Custom time pattern</string>
+    <string name="settings_pattern_help_title">Pattern letters</string>
+    <string name="settings_pattern_help_text">Use yyyy for the year, MM for month, dd for day, HH for hour (0–23), mm for minute and ss for second.</string>
     <string name="settings_open_crashes_startup">Open crashes on startup</string>
     <string name="settings_include_device_zip">Include device info in ZIP exports</string>
     <string name="settings_include_app_zip">Include app info in crash ZIP exports</string>

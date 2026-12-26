@@ -1,6 +1,7 @@
 package io.github.shiaho777.logsleuth.app.ui.stream
 
-import androidx.compose.animation.AnimatedVisibility
+import ui.feice.mochi.basic.rememberMochiToastState
+import ui.feice.mochi.basic.MochiToastState
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -19,18 +20,15 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Save
-import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -55,7 +53,6 @@ import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.github.shiaho777.logsleuth.app.R
-import io.github.shiaho777.logsleuth.app.ui.theme.SleuthMotion
 import io.github.shiaho777.logsleuth.app.ui.theme.instrumentSurface
 import io.github.shiaho777.logsleuth.app.core.logcat.formatVisible
 import io.github.shiaho777.logsleuth.app.core.text.ClipboardGuard
@@ -77,6 +74,9 @@ import io.github.shiaho777.logsleuth.app.ui.components.LogScopeDialog
 import io.github.shiaho777.logsleuth.app.ui.components.NoAccessState
 import io.github.shiaho777.logsleuth.app.ui.navigation.Routes
 import kotlinx.coroutines.launch
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthTextButton
+import androidx.compose.ui.semantics.semantics
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthToastHost
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -85,9 +85,10 @@ fun StreamScreen(
     viewModel: StreamViewModel = hiltViewModel(),
 ) {
     val ui by viewModel.ui.collectAsState()
+    val recordingActive by viewModel.recordingActive.collectAsState()
     val listState = rememberLazyListState()
     val scope = rememberCoroutineScope()
-    val snackbar = remember { SnackbarHostState() }
+    val toast = rememberMochiToastState()
     val haptic = LocalHapticFeedback.current
     val context = androidx.compose.ui.platform.LocalContext.current
 
@@ -171,7 +172,7 @@ fun StreamScreen(
     val saveFailedMsg = stringResource(R.string.save_failed)
     val filterSavedMsg = stringResource(R.string.filter_saved_from_line)
     LaunchedEffect(ui.filterNotice) {
-        if (ui.filterNotice > 0) snackbar.showSnackbar(filterSavedMsg)
+        if (ui.filterNotice > 0) toast.show(filterSavedMsg)
     }
 
     // Clear / save scope picker — one shared dialog, two actions.
@@ -302,6 +303,26 @@ fun StreamScreen(
         }
     }
 
+    LaunchedEffect(Unit) {
+        val initial = viewModel.recordingState.value
+        var previous = initial.isRecording to initial.paused
+        viewModel.recordingState.collect { r ->
+            val current = r.isRecording to r.paused
+            if (current != previous) {
+                when {
+                    current.first && !previous.first -> haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+                    current.first && current.second != previous.second -> haptic.performHapticFeedback(
+                        if (current.second) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff,
+                    )
+                }
+                previous = current
+            }
+        }
+    }
+    LaunchedEffect(ui.finishedCapture?.session?.id) {
+        if (ui.finishedCapture != null) haptic.performHapticFeedback(HapticFeedbackType.Confirm)
+    }
+
     val startRecordingFailed = stringResource(R.string.recording_start_failed)
     val stopRecordingFailed = stringResource(R.string.report_stop_failed)
     BackHandler(enabled = ui.searching) { viewModel.setSearching(false) }
@@ -312,6 +333,7 @@ fun StreamScreen(
         selEnd = -1L
     }
 
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
             if (ui.searching) {
@@ -323,9 +345,18 @@ fun StreamScreen(
                         pending = ui.searchPending,
                         caseSensitive = ui.searchCaseSensitive,
                         onQueryChange = viewModel::setSearchQuery,
-                        onCaseSensitiveChange = viewModel::setSearchCaseSensitive,
-                        onPrev = { viewModel.nextSearchHit(-1) },
-                        onNext = { viewModel.nextSearchHit(1) },
+                        onCaseSensitiveChange = {
+                            haptic.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+                            viewModel.setSearchCaseSensitive(it)
+                        },
+                        onPrev = {
+                            haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            viewModel.nextSearchHit(-1)
+                        },
+                        onNext = {
+                            haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                            viewModel.nextSearchHit(1)
+                        },
                         onClose = { viewModel.setSearching(false) },
                     )
                 }
@@ -334,8 +365,9 @@ fun StreamScreen(
                     bubbleEnabled = ui.bubbleEnabled,
                     onSearch = { viewModel.setSearching(true) },
                     onBubbleToggle = {
-                        haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
-                        if (!viewModel.toggleBubble()) {
+                        if (viewModel.toggleBubble()) {
+                            haptic.performHapticFeedback(if (ui.bubbleEnabled) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
+                        } else {
                             context.startActivity(viewModel.overlaySettingsIntent())
                         }
                     },
@@ -351,13 +383,16 @@ fun StreamScreen(
                 followTail = followTail,
                 selecting = selecting,
                 onJumpTop = {
+                    haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
                     parkAt(0, 0)
                     scope.launch { listState.scrollToItem(0) }
                 },
-                onJumpBottom = { followTail = true },
+                onJumpBottom = {
+                    haptic.performHapticFeedback(HapticFeedbackType.SegmentTick)
+                    followTail = true
+                },
             )
         },
-        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(
             Modifier
@@ -373,36 +408,35 @@ fun StreamScreen(
                 showActions = !ui.searching,
                 paused = ui.paused,
                 pausedIncoming = ui.pausedIncoming,
-                recording = ui.recording.isRecording,
+                recording = recordingActive,
                 onPauseToggle = {
-                    haptic.performHapticFeedback(HapticFeedbackType.ToggleOn)
+                    haptic.performHapticFeedback(if (ui.paused) HapticFeedbackType.ToggleOff else HapticFeedbackType.ToggleOn)
                     viewModel.setPaused(!ui.paused)
                 },
                 onStartRecording = {
                     if (!viewModel.startRecording()) {
-                        scope.launch { snackbar.showSnackbar(startRecordingFailed) }
+                        haptic.performHapticFeedback(HapticFeedbackType.Reject)
+                        scope.launch { toast.show(startRecordingFailed) }
                     }
                 },
-                onSave = { scopeDialog = ScopeAction.SAVE },
+                onSave = {
+                    haptic.performHapticFeedback(HapticFeedbackType.ContextClick)
+                    scopeDialog = ScopeAction.SAVE
+                },
             )
-            // Recording status banner — appears with a slide-down animation
-            AnimatedVisibility(
-                visible = ui.recording.isRecording,
-                enter = SleuthMotion.expand(),
-                exit = SleuthMotion.collapse(),
-            ) {
-                RecordingBanner(
-                    lineCount = ui.recording.lineCount,
-                    missedEntries = ui.recording.missedEntries,
-                    paused = ui.recording.paused,
-                    onPause = viewModel::toggleRecordingPause,
-                    onStop = {
-                        if (!viewModel.stopRecording()) {
-                            scope.launch { snackbar.showSnackbar(stopRecordingFailed) }
-                        }
-                    },
-                )
-            }
+            // Recording status banner — appears with a slide-down animation.
+            // It owns the recording progress flow so progress ticks never
+            // recompose the filter bar, list, or top bars.
+            RecordingBannerHost(
+                recordingState = viewModel.recordingState,
+                onPause = viewModel::toggleRecordingPause,
+                onStop = {
+                    if (!viewModel.stopRecording()) {
+                        haptic.performHapticFeedback(HapticFeedbackType.Reject)
+                        scope.launch { toast.show(stopRecordingFailed) }
+                    }
+                },
+            )
 
             Box(Modifier.tourTarget("filterBar")) {
                 FilterBar(
@@ -453,7 +487,7 @@ fun StreamScreen(
                     selEnd = -1L
                     if (selected.isNotEmpty()) {
                         viewModel.saveSelection(selected) { result ->
-                            result.onFailure { scope.launch { snackbar.showSnackbar(saveFailedMsg) } }
+                            result.onFailure { scope.launch { toast.show(saveFailedMsg) } }
                         }
                     }
                 },
@@ -462,7 +496,7 @@ fun StreamScreen(
                     selEnd = -1L
                     if (text.isNotEmpty()) {
                         clipboard.setText(AnnotatedString(text))
-                        scope.launch { snackbar.showSnackbar(copiedMsg) }
+                        scope.launch { toast.show(copiedMsg) }
                     }
                 },
                 onCopyTooLarge = { selected ->
@@ -473,7 +507,7 @@ fun StreamScreen(
                     selEnd = -1L
                     viewModel.saveSelection(selected) { result ->
                         scope.launch {
-                            snackbar.showSnackbar(
+                            toast.show(
                                 if (result.isSuccess) copyTooLargeSavedMsg else saveFailedMsg,
                             )
                         }
@@ -485,7 +519,7 @@ fun StreamScreen(
                 onResetFilter = { viewModel.setFilter(LogFilter.DEFAULT) },
                 onRestartLogging = viewModel::restartLogging,
                 rulesActive = ui.presets.any { it.enabled },
-                snackbar = snackbar,
+                toast = toast,
                 onUserTouch = { down ->
                     touching = down
                     if (!down) pullAccum = 0f
@@ -505,6 +539,8 @@ fun StreamScreen(
                 },
             )
         }
+    }
+        SleuthToastHost(toast)
     }
 
     val selectedSearchHit = ui.searchHits.getOrNull(ui.searchHitIndex)
@@ -573,7 +609,7 @@ fun StreamScreen(
                     if (uids == null) viewModel.clear() else viewModel.clearApps(uids)
                 } else {
                     viewModel.saveToSession(uids) { result ->
-                        result.onFailure { scope.launch { snackbar.showSnackbar(saveFailedMsg) } }
+                        result.onFailure { scope.launch { toast.show(saveFailedMsg) } }
                     }
                 }
                 scopeDialog = null
@@ -595,7 +631,7 @@ fun StreamScreen(
             },
             onShare = { format ->
                 viewModel.shareFinishedSession(format) { result ->
-                    result.onFailure { scope.launch { snackbar.showSnackbar(shareFailedMsg) } }
+                    result.onFailure { scope.launch { toast.show(shareFailedMsg) } }
                 }
             },
             onDismiss = viewModel::dismissFinishedSession,
@@ -663,7 +699,7 @@ private fun StreamListPane(
     onResetFilter: () -> Unit,
     onRestartLogging: () -> Unit,
     rulesActive: Boolean,
-    snackbar: SnackbarHostState,
+    toast: MochiToastState,
     onUserTouch: (Boolean) -> Unit,
     onUserDrag: (Float) -> Unit,
 ) {
@@ -671,28 +707,22 @@ private fun StreamListPane(
     // While a finger is down the pin lets go, so a pull is not fighting
     // a scroll request. Once the reader has left the tail, keep the parked
     // line on screen: trimming the ring buffer deletes a prefix and the
-    // same index would otherwise show newer lines.
-    if (!followTail && !touching && !listState.isScrollInProgress && parkedSeq >= 0L) {
-        val idx = parkedIndex(entries, parkedSeq)
-        if (
-            idx >= 0 &&
-            (listState.firstVisibleItemIndex != idx ||
-                listState.firstVisibleItemScrollOffset != parkedOffset)
-        ) {
-            SideEffect {
-                val kept = entries.getOrNull(idx)?.seq ?: return@SideEffect
-                if (kept != parkedSeq) {
-                    onParkedSeq(kept)
-                    onParkedOffset(0)
-                }
-                listState.requestScrollToItem(idx, parkedOffset)
-            }
-        }
-    }
-    if (followTail && !touching && !ui.paused && !selecting && entries.isNotEmpty()) {
-        SideEffect {
-            listState.requestScrollToItem(entries.lastIndex)
-        }
+    // same index would otherwise show newer lines. Kept in its own child so
+    // buffer appends don't recompose the pane around the list.
+    StreamTailPin(
+        entries = entries,
+        listState = listState,
+        followTail = followTail,
+        touching = touching,
+        paused = ui.paused,
+        selecting = selecting,
+        parkedSeq = parkedSeq,
+        parkedOffset = parkedOffset,
+        onParkedSeq = onParkedSeq,
+        onParkedOffset = onParkedOffset,
+    )
+    val hasEntries by remember {
+        derivedStateOf { entries.isNotEmpty() }
     }
 
     val selLo = minOf(selAnchor, selEnd)
@@ -717,7 +747,7 @@ private fun StreamListPane(
         Box(Modifier.fillMaxWidth().weight(1f)) {
             when {
                 ui.access?.granted != true -> NoAccessState(onOpenSetup = onOpenSetup)
-                entries.isEmpty() -> EmptyState(
+                !hasEntries -> EmptyState(
                     text = when {
                         ui.adbHeld -> stringResource(R.string.stream_adb_needs_foreground)
                         ui.engineState == LogcatEngine.State.ERROR && ui.lastError != null ->
@@ -736,7 +766,7 @@ private fun StreamListPane(
                         // buffer is not dumped a second time.
                         ui.engineState == LogcatEngine.State.ERROR && !ui.adbHeld -> {
                             {
-                                TextButton(onClick = onRestartLogging) {
+                                SleuthTextButton(onClick = onRestartLogging) {
                                     Text(stringResource(R.string.restart_logging))
                                 }
                             }
@@ -754,7 +784,7 @@ private fun StreamListPane(
                     onSelectStart = onSelectStart,
                     onSelectExtend = onSelectExtend,
                     onOpenDetail = onOpenDetail,
-                    snackbar = snackbar,
+                    toast = toast,
                     onUserTouch = onUserTouch,
                     onUserDrag = onUserDrag,
                 )
@@ -769,7 +799,7 @@ private fun StreamListPane(
 
             SelectionBar(
                 visible = selecting,
-                count = if (selecting) entries.count { it.seq in selLo..selHi } else 0,
+                count = if (selecting) selectedRangeCount(entries, selLo, selHi) else 0,
                 onSelectAll = {
                     val first = entries.firstOrNull()?.seq ?: return@SelectionBar
                     val last = entries.lastOrNull()?.seq ?: return@SelectionBar
@@ -795,7 +825,44 @@ private fun StreamListPane(
                     .tourTarget("selectionBar"),
             )
         }
-        if (entries.isNotEmpty()) StreamListFooter(entries.size)
+        StreamFooterHost(entries)
+    }
+}
+
+@Composable
+private fun StreamTailPin(
+    entries: List<UiLogEntry>,
+    listState: LazyListState,
+    followTail: Boolean,
+    touching: Boolean,
+    paused: Boolean,
+    selecting: Boolean,
+    parkedSeq: Long,
+    parkedOffset: Int,
+    onParkedSeq: (Long) -> Unit,
+    onParkedOffset: (Int) -> Unit,
+) {
+    if (!followTail && !touching && !listState.isScrollInProgress && parkedSeq >= 0L) {
+        val idx = parkedIndex(entries, parkedSeq)
+        if (
+            idx >= 0 &&
+            (listState.firstVisibleItemIndex != idx ||
+                listState.firstVisibleItemScrollOffset != parkedOffset)
+        ) {
+            SideEffect {
+                val kept = entries.getOrNull(idx)?.seq ?: return@SideEffect
+                if (kept != parkedSeq) {
+                    onParkedSeq(kept)
+                    onParkedOffset(0)
+                }
+                listState.requestScrollToItem(idx, parkedOffset)
+            }
+        }
+    }
+    if (followTail && !touching && !paused && !selecting && entries.isNotEmpty()) {
+        SideEffect {
+            listState.requestScrollToItem(entries.lastIndex)
+        }
     }
 }
 
@@ -805,7 +872,7 @@ private fun LogList(
     listState: LazyListState,
     searchQuery: String,
     currentHit: Long?,
-    snackbar: SnackbarHostState,
+    toast: MochiToastState,
     selAnchor: Long,
     selEnd: Long,
     onSelectStart: (Long) -> Unit,
@@ -869,7 +936,7 @@ private fun LogList(
                 highlight = searchQuery.takeIf { it.isNotBlank() },
                 isCurrentHit = currentHit == uiEntry.seq,
                 isSelected = uiEntry.seq in lo..hi,
-                snackbar = snackbar,
+                toast = toast,
                 onClick = if (selAnchor >= 0L) {
                     { onSelectExtend(uiEntry.seq) }
                 } else {
@@ -883,4 +950,13 @@ private fun LogList(
             )
         }
     }
+}
+
+internal fun selectedRangeCount(entries: List<UiLogEntry>, first: Long, last: Long): Int {
+    if (first < 0 || last < 0) return 0
+    val lower = entries.binarySearchBy(minOf(first, last)) { it.seq }
+    val upper = entries.binarySearchBy(maxOf(first, last)) { it.seq }
+    val start = if (lower >= 0) lower else -lower - 1
+    val end = if (upper >= 0) upper + 1 else -upper - 1
+    return end - start
 }

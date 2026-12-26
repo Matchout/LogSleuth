@@ -1,61 +1,55 @@
 package io.github.shiaho777.logsleuth.app.ui.sessions
 
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.ui.graphics.RectangleShape
+import ui.feice.mochi.list.MochiSwipeAction
+import ui.feice.mochi.list.MochiSwipeRow
+import ui.feice.mochi.list.MochiListIconTile
+import ui.feice.mochi.list.MochiListStatusChip
+import ui.feice.mochi.basic.MochiSurface
+import ui.feice.mochi.basic.rememberMochiToastState
+import ui.feice.mochi.basic.rememberSaveableMochiSheetState
+import ui.feice.mochi.effect.scroll.mochiScrollIndicator
+import io.github.shiaho777.logsleuth.app.ui.components.SessionShareSheet
+import io.github.shiaho777.logsleuth.app.ui.components.sleuthChipColors
 import android.text.format.DateUtils
 import android.text.format.Formatter
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.consumeWindowInsets
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.wrapContentSize
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.FiberManualRecord
 import androidx.compose.material.icons.filled.FileUpload
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notes
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Storage
 import androidx.compose.material.icons.filled.Timer
-import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.MoreVert
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.Button
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.FilledTonalIconButton
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Surface
-import androidx.compose.material3.SwipeToDismissBox
-import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.rememberSwipeToDismissBoxState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
@@ -75,25 +69,37 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.github.shiaho777.logsleuth.app.R
-import io.github.shiaho777.logsleuth.app.ui.components.SpringAlertDialog
+import ui.feice.mochi.basic.MochiChip
+import ui.feice.mochi.basic.MochiChipGroup
 import io.github.shiaho777.logsleuth.app.core.export.SessionExporter
 import io.github.shiaho777.logsleuth.app.core.export.sessionFileName
 import io.github.shiaho777.logsleuth.app.core.importer.LogImporter
 import io.github.shiaho777.logsleuth.app.data.db.EXAMPLE_SESSION_KIND
 import io.github.shiaho777.logsleuth.app.data.db.SessionEntity
+import io.github.shiaho777.logsleuth.app.service.RecordingState
 import io.github.shiaho777.logsleuth.app.ui.components.EmptyState
 import io.github.shiaho777.logsleuth.app.ui.components.SearchInputBar
-import io.github.shiaho777.logsleuth.app.ui.navigation.LocalSharedTransitionScope
+import io.github.shiaho777.logsleuth.app.ui.components.SpringAlertDialog
 import io.github.shiaho777.logsleuth.app.ui.guide.tourTarget
-import kotlinx.coroutines.launch
+import io.github.shiaho777.logsleuth.app.ui.navigation.LocalSharedTransitionScope
 import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentCard
 import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentTopBar
 import io.github.shiaho777.logsleuth.app.ui.theme.SleuthGraphic
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.launch
+import ui.feice.mochi.basic.MochiDialogAction
+import ui.feice.mochi.basic.MochiDialogActionRole
+import ui.feice.mochi.basic.MochiDialogTextField
+import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentBarIconButton
+import kotlinx.collections.immutable.toImmutableList
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthPrimaryButton
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthTextButton
+import ui.feice.mochi.basic.MochiIconDropdown
+import ui.feice.mochi.basic.MochiItem
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthToastHost
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SessionsScreen(
     animatedVisibilityScope: AnimatedVisibilityScope,
@@ -102,7 +108,7 @@ fun SessionsScreen(
     viewModel: SessionsViewModel = hiltViewModel(),
 ) {
     val sessions by viewModel.sessions.collectAsState()
-    val recording by viewModel.recording.collectAsState()
+    val liveSessionId by viewModel.liveSessionId.collectAsState()
     val pendingDelete by viewModel.pendingDelete.collectAsState()
     val deleteFailed by viewModel.deleteFailed.collectAsState()
     var searchOpen by rememberSaveable { mutableStateOf(false) }
@@ -132,9 +138,11 @@ fun SessionsScreen(
         }
     }
     var shareTarget by remember { mutableStateOf<SessionEntity?>(null) }
+    val shareState = rememberSaveableMochiSheetState()
     var renameTarget by remember { mutableStateOf<SessionEntity?>(null) }
     var renameText by remember { mutableStateOf("") }
-    val snackbar = remember { SnackbarHostState() }
+    val listState = rememberLazyListState()
+    val toast = rememberMochiToastState()
     val scope = rememberCoroutineScope()
 
     val importFailed = stringResource(R.string.import_failed)
@@ -144,12 +152,11 @@ fun SessionsScreen(
 
     LaunchedEffect(pendingDelete) {
         if (pendingDelete == null) return@LaunchedEffect
-        val result = snackbar.showSnackbar(deletedMessage, actionLabel = undoLabel)
-        if (result == SnackbarResult.ActionPerformed) viewModel.undoDelete()
+        toast.showUndo(deletedMessage, undoLabel, 4_000L) { viewModel.undoDelete() }
     }
 
     LaunchedEffect(deleteFailed) {
-        if (deleteFailed > 0) snackbar.showSnackbar(deleteFailedMessage)
+        if (deleteFailed > 0) toast.show(deleteFailedMessage)
     }
 
     val importLauncher = rememberLauncherForActivityResult(
@@ -159,39 +166,45 @@ fun SessionsScreen(
             viewModel.import(uri) { result ->
                 scope.launch {
                     result.onSuccess { onOpenSession(it) }
-                        .onFailure { snackbar.showSnackbar(importFailed) }
+                        .onFailure { toast.show(importFailed) }
                 }
             }
         }
     }
 
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
             if (searchOpen) {
-                Surface(color = MaterialTheme.colorScheme.surface) {
+                MochiSurface(shape = androidx.compose.ui.graphics.RectangleShape, color = io.github.shiaho777.logsleuth.app.ui.theme.sleuthGroupBackground()) {
                     SearchInputBar(
                         query = searchQuery,
                         label = stringResource(R.string.sessions_search),
                         onQueryChange = { searchQuery = it },
                         onClose = ::closeSearch,
-                        modifier = Modifier.statusBarsPadding().padding(start = 8.dp, end = 8.dp, bottom = 6.dp),
+                        modifier = Modifier.statusBarsPadding().padding(start = 12.dp, end = 12.dp, bottom = 6.dp),
                     )
                 }
             } else {
                 InstrumentTopBar(
-                    title = { Text(stringResource(R.string.sessions_title)) },
+                    title = stringResource(R.string.sessions_title),
                     actions = {
-                        IconButton(onClick = { searchOpen = true }) {
-                            Icon(Icons.Default.Search, contentDescription = stringResource(R.string.sessions_search))
+                        InstrumentBarIconButton(
+                            onClick = { searchOpen = true },
+                            tooltip = stringResource(R.string.sessions_search),
+                        ) {
+                            Icon(Icons.Default.Search, contentDescription = stringResource(R.string.sessions_search), tint = MaterialTheme.colorScheme.onSurface)
                         }
-                        FilledTonalIconButton(onClick = { importLauncher.launch(LogImporter.documentTypes()) }) {
-                            Icon(Icons.Default.FileUpload, contentDescription = stringResource(R.string.import_logs))
+                        InstrumentBarIconButton(
+                            onClick = { importLauncher.launch(LogImporter.documentTypes()) },
+                            tooltip = stringResource(R.string.import_logs),
+                        ) {
+                            Icon(Icons.Default.FileUpload, contentDescription = stringResource(R.string.import_logs), tint = MaterialTheme.colorScheme.onSurface)
                         }
                     },
                 )
             }
         },
-        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(
             Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding).imePadding()
@@ -199,16 +212,18 @@ fun SessionsScreen(
                 .widthIn(max = 720.dp).fillMaxSize(),
         ) {
             if (categories.size > 2 || category != SessionCategory.ALL) {
-                LazyRow(
-                    contentPadding = PaddingValues(horizontal = 16.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                MochiChipGroup(
+                    modifier = Modifier.fillMaxWidth(),
+                    wrap = false,
+                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 2.dp),
+                    spacing = 8.dp,
                 ) {
-                    items(categories.size, key = { categories[it].name }) { index ->
-                        val choice = categories[index]
-                        FilterChip(
+                    categories.forEach { choice ->
+                        MochiChip(
+                            label = stringResource(choice.label),
                             selected = category == choice,
                             onClick = { category = choice },
-                            label = { Text(stringResource(choice.label)) },
+                            colors = sleuthChipColors(),
                         )
                     }
                 }
@@ -219,14 +234,14 @@ fun SessionsScreen(
                     graphic = if (restricted) R.drawable.sleuth_search else R.drawable.sleuth_archive,
                     action = if (restricted) {
                         {
-                            TextButton(onClick = {
+                            SleuthTextButton(onClick = {
                                 searchQuery = ""
                                 category = SessionCategory.ALL
                             }) { Text(stringResource(R.string.clear)) }
                         }
                     } else {
                         {
-                            Button(onClick = { importLauncher.launch(LogImporter.documentTypes()) }) {
+                            SleuthPrimaryButton(onClick = { importLauncher.launch(LogImporter.documentTypes()) }) {
                                 Text(stringResource(R.string.welcome_import))
                             }
                         }
@@ -234,47 +249,31 @@ fun SessionsScreen(
                 )
             } else {
                 LazyColumn(
-                    modifier = Modifier.fillMaxSize(),
+                    state = listState,
+                    modifier = Modifier.fillMaxSize().mochiScrollIndicator(listState, interactive = false),
                     contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     items(shown.size, key = { shown[it].session.id }) { i ->
                         val row = shown[i]
                         val session = row.session
-                        val isLive = recording.isRecording && recording.sessionId == session.id
-                        val dismissState = rememberSwipeToDismissBoxState(
-                            confirmValueChange = { it == SwipeToDismissBoxValue.EndToStart && !isLive },
-                        )
-                        if (dismissState.currentValue == SwipeToDismissBoxValue.EndToStart) {
-                            LaunchedEffect(session.id) {
-                                viewModel.requestDelete(session)
-                                dismissState.snapTo(SwipeToDismissBoxValue.Settled)
-                            }
-                        }
-                        SwipeToDismissBox(
-                            state = dismissState,
-                            enableDismissFromStartToEnd = false,
-                            enableDismissFromEndToStart = !isLive,
-                            backgroundContent = {
-                                Box(
-                                    Modifier.fillMaxSize().padding(end = 20.dp),
-                                    contentAlignment = Alignment.CenterEnd,
-                                ) {
-                                    Icon(Icons.Default.Delete, contentDescription = null, tint = MaterialTheme.colorScheme.error)
-                                }
-                            },
-                            modifier = Modifier.animateItem(),
-                        ) {
+                        val isLive = liveSessionId == session.id
+                        val deleteLabel = stringResource(R.string.delete)
+                        val card: @Composable () -> Unit = {
                             SessionCard(
                                 session = session,
                                 sizeBytes = row.sizeBytes,
-                                liveLines = if (isLive) recording.lineCount else null,
+                                isLive = isLive,
+                                recording = viewModel.recording,
                                 animatedVisibilityScope = animatedVisibilityScope,
                                 onOpen = {
                                     keyboard?.hide()
                                     onOpenSession(session.id)
                                 },
-                                onShare = { shareTarget = session },
+                                onShare = {
+                                    shareTarget = session
+                                    shareState.show()
+                                },
                                 onRename = {
                                     renameTarget = session
                                     renameText = session.name
@@ -282,37 +281,61 @@ fun SessionsScreen(
                                 onDelete = { viewModel.requestDelete(session) },
                             )
                         }
+                        if (isLive) {
+                            Box(Modifier.animateItem()) { card() }
+                        } else {
+                            MochiSwipeRow(
+                                actions = listOf(
+                                    MochiSwipeAction(
+                                        label = deleteLabel,
+                                        color = MaterialTheme.colorScheme.error,
+                                        onClick = { viewModel.requestDelete(session) },
+                                        contentColor = MaterialTheme.colorScheme.onError,
+                                        removesRow = true,
+                                        icon = { tint -> Icon(Icons.Default.Delete, contentDescription = null, tint = tint) },
+                                    ),
+                                ),
+                                fullSwipe = true,
+                                modifier = Modifier.animateItem(),
+                            ) { card() }
+                        }
                     }
                 }
             }
         }
     }
+        SleuthToastHost(toast)
+    }
 
     renameTarget?.let { session ->
         SpringAlertDialog(
             onDismissRequest = { renameTarget = null },
-            title = { Text(stringResource(R.string.session_rename)) },
-            text = {
-                OutlinedTextField(
+            title = stringResource(R.string.session_rename),
+            actions = listOf(
+                MochiDialogAction(
+                    label = stringResource(R.string.close),
+                    role = MochiDialogActionRole.Cancel,
+                    onClick = { renameTarget = null },
+                ),
+                MochiDialogAction(
+                    label = stringResource(R.string.session_rename),
+                    role = MochiDialogActionRole.Primary,
+                    enabled = renameText.isNotBlank(),
+                    onClick = {
+                        val name = renameText
+                        if (name.isNotBlank()) {
+                            viewModel.rename(session, name)
+                            renameTarget = null
+                        }
+                    },
+                ),
+            ),
+            content = {
+                MochiDialogTextField(
                     value = renameText,
                     onValueChange = { renameText = it },
-                    singleLine = true,
-                    label = { Text(stringResource(R.string.session_rename_hint)) },
+                    placeholder = stringResource(R.string.session_rename_hint),
                 )
-            },
-            confirmButton = { close ->
-                TextButton(onClick = {
-                    val name = renameText
-                    close {
-                        viewModel.rename(session, name)
-                        renameTarget = null
-                    }
-                }) { Text(stringResource(R.string.session_rename)) }
-            },
-            dismissButton = { close ->
-                TextButton(onClick = { close { renameTarget = null } }) {
-                    Text(stringResource(R.string.close))
-                }
             },
         )
     }
@@ -320,7 +343,7 @@ fun SessionsScreen(
     val shareFailedMsg = stringResource(R.string.share_failed)
     val saveFailedMsg = stringResource(R.string.save_failed)
     val onShareResult: (Result<Unit>) -> Unit = { result ->
-        result.onFailure { scope.launch { snackbar.showSnackbar(shareFailedMsg) } }
+        result.onFailure { scope.launch { toast.show(shareFailedMsg) } }
     }
     var exportSessionId by rememberSaveable { mutableStateOf<Long?>(null) }
     val saveZipLauncher = rememberLauncherForActivityResult(
@@ -329,41 +352,22 @@ fun SessionsScreen(
         val sessionId = exportSessionId ?: return@rememberLauncherForActivityResult
         if (uri != null) {
             viewModel.saveToUri(sessionId, SessionExporter.Format.ZIP, uri) { result ->
-                result.onFailure { scope.launch { snackbar.showSnackbar(saveFailedMsg) } }
+                result.onFailure { scope.launch { toast.show(saveFailedMsg) } }
             }
         }
         exportSessionId = null
     }
 
     shareTarget?.let { session ->
-        SpringAlertDialog(
-            onDismissRequest = { shareTarget = null },
-            title = { Text(stringResource(R.string.share_logs)) },
-            text = { Text(stringResource(R.string.export_format_prompt)) },
-            confirmButton = { close ->
-                Column {
-                    TextButton(onClick = {
-                        close {
-                            shareTarget = null
-                            viewModel.share(session, SessionExporter.Format.ZIP, onShareResult)
-                        }
-                    }) { Text("ZIP") }
-                    TextButton(onClick = {
-                        close {
-                            exportSessionId = session.id
-                            shareTarget = null
-                            saveZipLauncher.launch(sessionFileName(session.name))
-                        }
-                    }) { Text(stringResource(R.string.save_to)) }
-                }
-            },
-            dismissButton = { close ->
-                TextButton(onClick = {
-                    close {
-                        shareTarget = null
-                        viewModel.share(session, SessionExporter.Format.TXT, onShareResult)
-                    }
-                }) { Text("TXT") }
+        SessionShareSheet(
+            state = shareState,
+            title = session.name,
+            lineCount = session.lineCount,
+            onShareZip = { viewModel.share(session, SessionExporter.Format.ZIP, onShareResult) },
+            onShareTxt = { viewModel.share(session, SessionExporter.Format.TXT, onShareResult) },
+            onSaveTo = {
+                exportSessionId = session.id
+                saveZipLauncher.launch(sessionFileName(session.name))
             },
         )
     }
@@ -374,7 +378,8 @@ fun SessionsScreen(
 private fun SessionCard(
     session: SessionEntity,
     sizeBytes: Long,
-    liveLines: Long?,
+    isLive: Boolean,
+    recording: StateFlow<RecordingState>,
     animatedVisibilityScope: AnimatedVisibilityScope,
     onOpen: () -> Unit,
     onShare: () -> Unit,
@@ -396,9 +401,27 @@ private fun SessionCard(
     val size = remember(context, sizeBytes) { Formatter.formatShortFileSize(context, sizeBytes) }
     val duration = session.endedAt?.let { end ->
         ((end - session.startedAt) / 1_000).coerceAtLeast(0).takeIf { it > 0 }
-    }.takeIf { category == SessionCategory.CAPTURED && liveLines == null }
+    }.takeIf { category == SessionCategory.CAPTURED && !isLive }
     val more = stringResource(R.string.more)
     var menuOpen by remember { mutableStateOf(false) }
+    val shareActionLabel = stringResource(R.string.share_logs)
+    val renameActionLabel = stringResource(R.string.session_rename)
+    val deleteActionLabel = stringResource(R.string.delete)
+    val sessionMenuLabels = buildList {
+        add(shareActionLabel)
+        add(renameActionLabel)
+        if (!isLive) add(deleteActionLabel)
+    }
+    val sessionMenuItems = remember(sessionMenuLabels) {
+        sessionMenuLabels.map { label -> MochiItem(label = label) }.toImmutableList()
+    }
+    val onMenuClick: (Int) -> Unit = { index ->
+        when (sessionMenuLabels.getOrNull(index)) {
+            shareActionLabel -> onShare()
+            renameActionLabel -> onRename()
+            else -> if (!isLive) onDelete()
+        }
+    }
     InstrumentCard(
         onClick = onOpen,
         modifier = modifier.fillMaxWidth().then(
@@ -416,66 +439,52 @@ private fun SessionCard(
     ) {
         Column(Modifier.fillMaxWidth().padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 12.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = if (liveLines != null) colors.errorContainer else colors.surfaceContainerHigh,
-                    modifier = Modifier.size(40.dp),
+                MochiListIconTile(
+                    containerColor = if (isLive) colors.error.copy(alpha = 0.12f) else colors.primary.copy(alpha = 0.10f),
+                    contentColor = if (isLive) colors.error else colors.primary,
+                    size = 40.dp,
+                    cornerRadius = 12.dp,
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        if (liveLines != null) {
-                            Icon(Icons.Default.FiberManualRecord, null, Modifier.size(16.dp), tint = colors.onErrorContainer)
-                        } else {
-                            SleuthGraphic(
-                                if (category == SessionCategory.EXAMPLE) R.drawable.sleuth_report else R.drawable.sleuth_archive,
-                                Modifier.size(28.dp),
-                            )
-                        }
+                    if (isLive) {
+                        Icon(Icons.Default.FiberManualRecord, null, Modifier.size(16.dp), tint = colors.error)
+                    } else {
+                        SleuthGraphic(
+                            if (category == SessionCategory.EXAMPLE) R.drawable.sleuth_report else R.drawable.sleuth_archive,
+                            Modifier.size(26.dp),
+                            tint = colors.primary,
+                        )
                     }
                 }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
                     Text(session.name, style = MaterialTheme.typography.titleSmall, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            stringResource(if (liveLines != null) R.string.session_recording_live else category.label),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (liveLines != null) colors.error else colors.primary,
+                    Row(
+                        modifier = Modifier.padding(top = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        MochiListStatusChip(
+                            text = stringResource(if (isLive) R.string.session_recording_live else category.label),
+                            containerColor = if (isLive) colors.error.copy(alpha = 0.12f) else colors.primary.copy(alpha = 0.12f),
+                            contentColor = if (isLive) colors.error else colors.primary,
                         )
-                        Text(date, style = MaterialTheme.typography.bodySmall, color = colors.onSurfaceVariant)
+                        Text(
+                            date,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = colors.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
                     }
                 }
-                Box {
-                    IconButton(onClick = { menuOpen = true }, modifier = Modifier.semantics { contentDescription = more }) {
-                        Icon(Icons.Default.MoreVert, contentDescription = null)
-                    }
-                    DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.share_logs)) },
-                            leadingIcon = { Icon(Icons.Default.Share, contentDescription = null) },
-                            onClick = {
-                                menuOpen = false
-                                onShare()
-                            },
-                        )
-                        DropdownMenuItem(
-                            text = { Text(stringResource(R.string.session_rename)) },
-                            leadingIcon = { Icon(Icons.Default.Edit, contentDescription = null) },
-                            onClick = {
-                                menuOpen = false
-                                onRename()
-                            },
-                        )
-                        if (liveLines == null) {
-                            DropdownMenuItem(
-                                text = { Text(stringResource(R.string.delete)) },
-                                leadingIcon = { Icon(Icons.Default.Delete, contentDescription = null) },
-                                onClick = {
-                                    menuOpen = false
-                                    onDelete()
-                                },
-                            )
-                        }
-                    }
+                MochiIconDropdown(
+                    expanded = menuOpen,
+                    onExpandedChange = { menuOpen = it },
+                    items = sessionMenuItems,
+                    onItemClick = onMenuClick,
+                    modifier = Modifier.semantics { contentDescription = more },
+                ) {
+                    Icon(Icons.Default.MoreVert, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
             }
             FlowRow(
@@ -483,8 +492,12 @@ private fun SessionCard(
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
-                SessionMetric(Icons.Default.Notes, stringResource(R.string.lines_count, liveLines ?: session.lineCount))
-                if (liveLines == null || sizeBytes > 0L) SessionMetric(Icons.Default.Storage, size)
+                if (isLive) {
+                    LiveLineMetric(recording, session.lineCount)
+                } else {
+                    SessionMetric(Icons.Default.Notes, stringResource(R.string.lines_count, session.lineCount))
+                }
+                if (!isLive || sizeBytes > 0L) SessionMetric(Icons.Default.Storage, size)
                 if (duration != null) {
                     val label = if (duration >= 60L) stringResource(R.string.duration_min_sec, duration / 60L, duration % 60L)
                     else stringResource(R.string.duration_sec, duration)
@@ -493,6 +506,13 @@ private fun SessionCard(
             }
         }
     }
+}
+
+@Composable
+private fun LiveLineMetric(recording: StateFlow<RecordingState>, fallback: Long) {
+    val state by recording.collectAsState()
+    val lines = if (state.isRecording) state.lineCount else fallback
+    SessionMetric(Icons.Default.Notes, stringResource(R.string.lines_count, lines))
 }
 
 @Composable

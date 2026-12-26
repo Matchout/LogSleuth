@@ -4,9 +4,9 @@ import android.net.Uri
 import androidx.compose.animation.AnimatedContentTransitionScope
 import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.SharedTransitionScope
-
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -15,6 +15,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.Article
+import androidx.compose.material.icons.automirrored.outlined.Article
+import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.Flag
+import androidx.compose.material.icons.outlined.History
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.filled.BugReport
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.filled.History
@@ -40,6 +45,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.navArgument
 import io.github.shiaho777.logsleuth.app.R
+import io.github.shiaho777.logsleuth.app.mcp.McpScreen
 import io.github.shiaho777.logsleuth.app.ui.automation.AutomationScreen
 import io.github.shiaho777.logsleuth.app.ui.crashes.AppCrashesScreen
 import io.github.shiaho777.logsleuth.app.ui.crashes.CrashDetailsScreen
@@ -51,7 +57,6 @@ import io.github.shiaho777.logsleuth.app.ui.guide.TourOverlay
 import io.github.shiaho777.logsleuth.app.ui.report.ReportScreen
 import io.github.shiaho777.logsleuth.app.ui.sessiondetail.SessionDetailScreen
 import io.github.shiaho777.logsleuth.app.ui.sessions.SessionsScreen
-import io.github.shiaho777.logsleuth.app.mcp.McpScreen
 import io.github.shiaho777.logsleuth.app.ui.settings.SettingsDetailScreen
 import io.github.shiaho777.logsleuth.app.ui.settings.SettingsPage
 import io.github.shiaho777.logsleuth.app.ui.settings.SettingsScreen
@@ -97,14 +102,15 @@ internal data class TopLevelDestination(
     val route: String,
     val labelRes: Int,
     val icon: ImageVector,
+    val unselectedIcon: ImageVector,
 )
 
 private val topLevelDestinations = listOf(
-    TopLevelDestination(Routes.STREAM, R.string.nav_stream, Icons.AutoMirrored.Filled.Article),
-    TopLevelDestination(Routes.SESSIONS, R.string.nav_sessions, Icons.Filled.History),
-    TopLevelDestination(Routes.REPORT, R.string.nav_report, Icons.Filled.Flag),
-    TopLevelDestination(Routes.CRASHES, R.string.nav_crashes, Icons.Filled.BugReport),
-    TopLevelDestination(Routes.SETTINGS, R.string.nav_settings, Icons.Filled.Settings),
+    TopLevelDestination(Routes.STREAM, R.string.nav_stream, Icons.AutoMirrored.Filled.Article, Icons.AutoMirrored.Outlined.Article),
+    TopLevelDestination(Routes.SESSIONS, R.string.nav_sessions, Icons.Filled.History, Icons.Outlined.History),
+    TopLevelDestination(Routes.REPORT, R.string.nav_report, Icons.Filled.Flag, Icons.Outlined.Flag),
+    TopLevelDestination(Routes.CRASHES, R.string.nav_crashes, Icons.Filled.BugReport, Icons.Outlined.BugReport),
+    TopLevelDestination(Routes.SETTINGS, R.string.nav_settings, Icons.Filled.Settings, Icons.Outlined.Settings),
 )
 
 private val topLevelOrder = topLevelDestinations.mapIndexed { index, destination ->
@@ -131,162 +137,170 @@ fun LogSleuthNavHost(
     val tour = remember { TourController() }
 
     CompositionLocalProvider(LocalTourController provides tour) {
-        Box(Modifier.fillMaxSize()) {
-            Scaffold(
-        // Exclude the status-bar inset: screens' TopAppBar consumes it
-        // itself — applying it here too produced a double-height top gap.
-        // Keep horizontal (cutouts) and bottom (gesture bar on screens
-        // without the nav bar).
-        contentWindowInsets = WindowInsets.safeDrawing.only(
-            WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom,
-        ),
-        bottomBar = {
-            InstrumentNavigation(topLevelDestinations, currentRoute ?: startDestination) { destination ->
-                navController.openTab(destination.route)
-            }
-        },
-    ) { padding ->
-        SharedTransitionLayout {
-            CompositionLocalProvider(LocalSharedTransitionScope provides this) {
-                NavHost(
-                    navController = navController,
-                    startDestination = startDestination,
-                    // Consume what the Scaffold already inset, so a screen's
-                    // own imePadding() only adds the part the keyboard still
-                    // covers — otherwise the content lifts by the nav bar
-                    // height twice and leaves a blank band above the keyboard.
-                    modifier = Modifier
-                        .padding(padding)
-                        .consumeWindowInsets(padding),
-                    enterTransition = { SleuthMotion.enter(pageOffset(tabTravel, pageTravel, returning = false)) },
-                    exitTransition = { SleuthMotion.exit(pageOffset(tabTravel, pageTravel, returning = false)) },
-                    popEnterTransition = { SleuthMotion.enter(pageOffset(tabTravel, pageTravel, returning = true)) },
-                    popExitTransition = { SleuthMotion.exit(pageOffset(tabTravel, pageTravel, returning = true)) },
-                ) {
-                    composable(Routes.WELCOME) {
-                        WelcomeScreen(
-                            onOpenSession = { id ->
-                                navController.navigate(Routes.SESSIONS)
-                                navController.navigate(Routes.sessionDetail(id))
-                            },
-                            onOpenSetup = { navController.navigate(Routes.SETUP) },
-                            onOpenSessions = { navController.navigate(Routes.SESSIONS) },
-                        )
-                    }
-                    composable(Routes.SETUP) {
-                        SetupScreen(
-                            onBack = { navController.popBackStack() },
-                            onDone = {
-                                if (navController.previousBackStackEntry?.destination?.route == Routes.REPORT) {
-                                    navController.popBackStack()
-                                } else {
-                                    navController.navigate(Routes.STREAM) {
-                                        popUpTo(Routes.SETUP) { inclusive = true }
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val useRail = maxWidth >= 840.dp && currentRoute in topLevelOrder
+            Row(Modifier.fillMaxSize()) {
+                if (useRail) {
+                    InstrumentRail(topLevelDestinations, currentRoute, onSelect = { navController.openTab(it.route) })
+                }
+                Scaffold(
+                    modifier = Modifier.weight(1f),
+                    // Exclude the status-bar inset: screens' TopAppBar consumes it
+                    // itself — applying it here too produced a double-height top gap.
+                    // Keep horizontal (cutouts) and bottom (gesture bar on screens
+                    // without the nav bar).
+                    contentWindowInsets = WindowInsets.safeDrawing.only(
+                        WindowInsetsSides.Horizontal + WindowInsetsSides.Bottom,
+                    ),
+                    bottomBar = {
+                        if (!useRail) {
+                            InstrumentNavigation(topLevelDestinations, currentRoute ?: startDestination) { destination ->
+                                navController.openTab(destination.route)
+                            }
+                        }
+                    },
+                ) { padding ->
+                    SharedTransitionLayout {
+                        CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+                            NavHost(
+                                navController = navController,
+                                startDestination = startDestination,
+                                // Consume what the Scaffold already inset, so a screen's
+                                // own imePadding() only adds the part the keyboard still
+                                // covers — otherwise the content lifts by the nav bar
+                                // height twice and leaves a blank band above the keyboard.
+                                modifier = Modifier
+                                    .padding(padding)
+                                    .consumeWindowInsets(padding),
+                                enterTransition = { SleuthMotion.enter(pageOffset(tabTravel, pageTravel, returning = false)) },
+                                exitTransition = { SleuthMotion.exit(pageOffset(tabTravel, pageTravel, returning = false)) },
+                                popEnterTransition = { SleuthMotion.enter(pageOffset(tabTravel, pageTravel, returning = true)) },
+                                popExitTransition = { SleuthMotion.exit(pageOffset(tabTravel, pageTravel, returning = true)) },
+                            ) {
+                                composable(Routes.WELCOME) {
+                                    WelcomeScreen(
+                                        onOpenSession = { id ->
+                                            navController.navigate(Routes.SESSIONS)
+                                            navController.navigate(Routes.sessionDetail(id))
+                                        },
+                                        onOpenSetup = { navController.navigate(Routes.SETUP) },
+                                        onOpenSessions = { navController.navigate(Routes.SESSIONS) },
+                                    )
+                                }
+                                composable(Routes.SETUP) {
+                                    SetupScreen(
+                                        onBack = { navController.popBackStack() },
+                                        onDone = {
+                                            if (navController.previousBackStackEntry?.destination?.route == Routes.REPORT) {
+                                                navController.popBackStack()
+                                            } else {
+                                                navController.navigate(Routes.STREAM) {
+                                                    popUpTo(Routes.SETUP) { inclusive = true }
+                                                }
+                                            }
+                                        },
+                                    )
+                                }
+                                composable(Routes.STREAM) {
+                                    StreamScreen(onNavigate = { route -> navController.navigate(route) })
+                                }
+                                composable(Routes.SESSIONS) {
+                                    SessionsScreen(
+                                        animatedVisibilityScope = this,
+                                        onOpenSession = { id -> navController.navigate(Routes.sessionDetail(id)) },
+                                        onBack = { navController.popBackStack() },
+                                    )
+                                }
+                                composable(
+                                    Routes.SESSION_DETAIL,
+                                    arguments = listOf(navArgument("sessionId") { type = NavType.LongType }),
+                                ) { entry ->
+                                    SessionDetailScreen(
+                                        sessionId = entry.arguments?.getLong("sessionId") ?: -1L,
+                                        animatedVisibilityScope = this,
+                                        onBack = { navController.popBackStack() },
+                                        onOpenFilters = { navController.navigate(Routes.FILTERS) },
+                                        onOpenCrash = { id -> navController.navigate(Routes.crashDetail(id)) },
+                                    )
+                                }
+                                composable(Routes.REPORT) {
+                                    ReportScreen(
+                                        onBack = { navController.popBackStack() },
+                                        onOpenSessions = { navController.openTab(Routes.SESSIONS) },
+                                        onOpenSetup = { navController.navigate(Routes.SETUP) },
+                                        onOpenStream = { navController.openTab(Routes.STREAM) },
+                                        onPreviewSession = { id -> navController.navigate(Routes.sessionDetail(id)) },
+                                    )
+                                }
+                                composable(Routes.CRASHES) {
+                                    CrashesScreen(
+                                        onBack = { navController.popBackStack() },
+                                        onOpenPackage = { pkg ->
+                                            navController.navigate(Routes.appCrashes(pkg))
+                                        },
+                                    )
+                                }
+                                composable(
+                                    Routes.APP_CRASHES,
+                                    arguments = listOf(
+                                        navArgument("packageName") { type = NavType.StringType },
+                                        navArgument("eventId") {
+                                            type = NavType.LongType
+                                            defaultValue = -1L
+                                        },
+                                    ),
+                                ) {
+                                    AppCrashesScreen(
+                                        onBack = { navController.popBackStack() },
+                                        onOpenCrash = { id -> navController.navigate(Routes.crashDetail(id)) },
+                                    )
+                                }
+                                composable(
+                                    Routes.CRASH_DETAIL,
+                                    arguments = listOf(navArgument("eventId") { type = NavType.LongType }),
+                                ) {
+                                    CrashDetailsScreen(onBack = { navController.popBackStack() })
+                                }
+                                composable(Routes.FILTERS) {
+                                    FiltersScreen(onBack = { navController.popBackStack() })
+                                }
+                                composable(Routes.AUTOMATION) {
+                                    AutomationScreen(onBack = { navController.popBackStack() })
+                                }
+                                composable(Routes.MCP) {
+                                    McpScreen(onBack = { navController.popBackStack() })
+                                }
+                                composable(Routes.SETTINGS) {
+                                    SettingsScreen(
+                                        onOpenPage = { page -> navController.navigate("${Routes.SETTINGS}/${page.path}") },
+                                        onOpenMcp = { navController.navigate(Routes.MCP) },
+                                    )
+                                }
+                                SettingsPage.entries.forEach { page ->
+                                    composable("${Routes.SETTINGS}/${page.path}") {
+                                        SettingsDetailScreen(
+                                            page = page,
+                                            onBack = { navController.popBackStack() },
+                                            onOpenSetup = { navController.navigate(Routes.SETUP) },
+                                            onOpenAutomation = { navController.navigate(Routes.AUTOMATION) },
+                                            onOpenWelcome = { navController.navigate(Routes.WELCOME) },
+                                            onOpenGuide = {
+                                                navController.navigate(Routes.STREAM) {
+                                                    popUpTo(navController.graph.findStartDestination().id) {
+                                                        saveState = false
+                                                    }
+                                                    launchSingleTop = true
+                                                }
+                                                tour.start()
+                                            },
+                                        )
                                     }
                                 }
-                            },
-                        )
-                    }
-                    composable(Routes.STREAM) {
-                        StreamScreen(onNavigate = { route -> navController.navigate(route) })
-                    }
-                    composable(Routes.SESSIONS) {
-                        SessionsScreen(
-                            animatedVisibilityScope = this,
-                            onOpenSession = { id -> navController.navigate(Routes.sessionDetail(id)) },
-                            onBack = { navController.popBackStack() },
-                        )
-                    }
-                    composable(
-                        Routes.SESSION_DETAIL,
-                        arguments = listOf(navArgument("sessionId") { type = NavType.LongType }),
-                    ) { entry ->
-                        SessionDetailScreen(
-                            sessionId = entry.arguments?.getLong("sessionId") ?: -1L,
-                            animatedVisibilityScope = this,
-                            onBack = { navController.popBackStack() },
-                            onOpenFilters = { navController.navigate(Routes.FILTERS) },
-                            onOpenCrash = { id -> navController.navigate(Routes.crashDetail(id)) },
-                        )
-                    }
-                    composable(Routes.REPORT) {
-                        ReportScreen(
-                            onBack = { navController.popBackStack() },
-                            onOpenSessions = { navController.openTab(Routes.SESSIONS) },
-                            onOpenSetup = { navController.navigate(Routes.SETUP) },
-                            onOpenStream = { navController.openTab(Routes.STREAM) },
-                            onPreviewSession = { id -> navController.navigate(Routes.sessionDetail(id)) },
-                        )
-                    }
-                    composable(Routes.CRASHES) {
-                        CrashesScreen(
-                            onBack = { navController.popBackStack() },
-                            onOpenPackage = { pkg ->
-                                navController.navigate(Routes.appCrashes(pkg))
-                            },
-                        )
-                    }
-                    composable(
-                        Routes.APP_CRASHES,
-                        arguments = listOf(
-                            navArgument("packageName") { type = NavType.StringType },
-                            navArgument("eventId") {
-                                type = NavType.LongType
-                                defaultValue = -1L
-                            },
-                        ),
-                    ) {
-                        AppCrashesScreen(
-                            onBack = { navController.popBackStack() },
-                            onOpenCrash = { id -> navController.navigate(Routes.crashDetail(id)) },
-                        )
-                    }
-                    composable(
-                        Routes.CRASH_DETAIL,
-                        arguments = listOf(navArgument("eventId") { type = NavType.LongType }),
-                    ) {
-                        CrashDetailsScreen(onBack = { navController.popBackStack() })
-                    }
-                    composable(Routes.FILTERS) {
-                        FiltersScreen(onBack = { navController.popBackStack() })
-                    }
-                    composable(Routes.AUTOMATION) {
-                        AutomationScreen(onBack = { navController.popBackStack() })
-                    }
-                    composable(Routes.MCP) {
-                        McpScreen(onBack = { navController.popBackStack() })
-                    }
-                    composable(Routes.SETTINGS) {
-                        SettingsScreen(
-                            onOpenPage = { page -> navController.navigate("${Routes.SETTINGS}/${page.path}") },
-                            onOpenMcp = { navController.navigate(Routes.MCP) },
-                        )
-                    }
-                    SettingsPage.entries.forEach { page ->
-                        composable("${Routes.SETTINGS}/${page.path}") {
-                            SettingsDetailScreen(
-                                page = page,
-                                onBack = { navController.popBackStack() },
-                                onOpenSetup = { navController.navigate(Routes.SETUP) },
-                                onOpenAutomation = { navController.navigate(Routes.AUTOMATION) },
-                                onOpenWelcome = { navController.navigate(Routes.WELCOME) },
-                                onOpenGuide = {
-                                    navController.navigate(Routes.STREAM) {
-                                        popUpTo(navController.graph.findStartDestination().id) {
-                                            saveState = false
-                                        }
-                                        launchSingleTop = true
-                                    }
-                                    tour.start()
-                                },
-                            )
+                            }
                         }
                     }
                 }
             }
-        }
-    }
-
             // Coach-mark overlay — above the whole Scaffold, nav bar
             // included, so targets anywhere can be highlighted.
             if (tour.active) {

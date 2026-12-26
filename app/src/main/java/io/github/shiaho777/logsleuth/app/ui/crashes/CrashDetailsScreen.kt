@@ -1,10 +1,12 @@
 package io.github.shiaho777.logsleuth.app.ui.crashes
 
+import ui.feice.mochi.basic.rememberMochiToastState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import android.text.format.DateUtils
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.annotation.StringRes
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.horizontalScroll
@@ -26,7 +28,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.WrapText
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.KeyboardArrowDown
@@ -34,26 +35,16 @@ import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Share
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -72,6 +63,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import io.github.shiaho777.logsleuth.app.R
+import ui.feice.mochi.basic.MochiIconDropdown
+import ui.feice.mochi.basic.MochiItem
+import ui.feice.mochi.list.MochiListIconTile
+import ui.feice.mochi.shape.MochiRoundedRectangle
+import kotlinx.collections.immutable.toImmutableList
 import io.github.shiaho777.logsleuth.app.core.crashes.CrashSearchHit
 import io.github.shiaho777.logsleuth.app.core.crashes.CrashSearchSection
 import io.github.shiaho777.logsleuth.app.data.db.CrashEventEntity
@@ -82,8 +78,12 @@ import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentPanel
 import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentTopBar
 import io.github.shiaho777.logsleuth.app.ui.theme.SleuthGraphic
 import kotlinx.coroutines.launch
+import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentBarIconButton
+import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentBackButton
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthIconButton
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthToggleIconButton
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthToastHost
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun CrashDetailsScreen(
     onBack: () -> Unit,
@@ -92,7 +92,7 @@ fun CrashDetailsScreen(
     val ui by viewModel.ui.collectAsState()
     val crash = ui.crash
     val scope = rememberCoroutineScope()
-    val snackbar = remember { SnackbarHostState() }
+    val toast = rememberMochiToastState()
     var menuOpen by remember { mutableStateOf(false) }
     val shareFailedMsg = stringResource(R.string.share_failed)
     val saveFailedMsg = stringResource(R.string.save_failed)
@@ -101,7 +101,7 @@ fun CrashDetailsScreen(
     ) { uri ->
         if (uri != null) {
             scope.launch {
-                viewModel.saveZip(uri).onFailure { snackbar.showSnackbar(saveFailedMsg) }
+                viewModel.saveZip(uri).onFailure { toast.show(saveFailedMsg) }
             }
         }
     }
@@ -110,7 +110,7 @@ fun CrashDetailsScreen(
     ) { uri ->
         if (uri != null) {
             scope.launch {
-                viewModel.saveText(uri).onFailure { snackbar.showSnackbar(saveFailedMsg) }
+                viewModel.saveText(uri).onFailure { toast.show(saveFailedMsg) }
             }
         }
     }
@@ -120,12 +120,12 @@ fun CrashDetailsScreen(
     val ignoredMsg = stringResource(R.string.crash_ignored, crash?.packageName.orEmpty())
     val unignoredMsg = stringResource(R.string.crash_unignored, crash?.packageName.orEmpty())
 
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
-        snackbarHost = { SnackbarHost(snackbar) },
         topBar = {
             if (ui.searching) {
                 var input by remember { mutableStateOf(ui.searchQuery) }
-                Column(Modifier.statusBarsPadding().padding(end = 12.dp)) {
+                Column(Modifier.statusBarsPadding().padding(horizontal = 12.dp)) {
                     SearchInputBar(
                         query = input,
                         label = stringResource(R.string.crash_search_log),
@@ -139,7 +139,7 @@ fun CrashDetailsScreen(
                     if (input.isNotEmpty()) {
                         val current = input == ui.searchQuery
                         val canNavigate = current && ui.searchHits.isNotEmpty()
-                        Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Row(Modifier.padding(start = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                             Text(
                                 when {
                                     !current -> stringResource(R.string.search_pending)
@@ -150,10 +150,10 @@ fun CrashDetailsScreen(
                                 style = MaterialTheme.typography.labelMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
-                            IconButton(onClick = { viewModel.nextSearchHit(-1) }, enabled = canNavigate) {
+                            SleuthIconButton(onClick = { viewModel.nextSearchHit(-1) }, enabled = canNavigate) {
                                 Icon(Icons.Default.KeyboardArrowUp, stringResource(R.string.search_prev))
                             }
-                            IconButton(onClick = { viewModel.nextSearchHit(1) }, enabled = canNavigate) {
+                            SleuthIconButton(onClick = { viewModel.nextSearchHit(1) }, enabled = canNavigate) {
                                 Icon(Icons.Default.KeyboardArrowDown, stringResource(R.string.search_next))
                             }
                         }
@@ -161,67 +161,51 @@ fun CrashDetailsScreen(
                 }
             } else {
                 InstrumentTopBar(
-                    title = {
-                        Text(
-                            crash?.let { crashTypeLabel(it.type) } ?: stringResource(R.string.crash_details_title),
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    },
-                    navigationIcon = {
-                        IconButton(onClick = onBack) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.navigate_back))
-                        }
-                    },
+                    title = crash?.let { crashTypeLabel(it.type) } ?: stringResource(R.string.crash_details_title),
+                    navigationIcon = { InstrumentBackButton(onClick = onBack) },
                     actions = {
                         if (crash != null) {
-                            IconButton(onClick = { viewModel.setSearching(true) }) {
-                                Icon(Icons.Default.Search, stringResource(R.string.crash_search_log))
+                            InstrumentBarIconButton(
+                                onClick = { viewModel.setSearching(true) },
+                                tooltip = stringResource(R.string.crash_search_log),
+                            ) {
+                                Icon(Icons.Default.Search, stringResource(R.string.crash_search_log), tint = MaterialTheme.colorScheme.onSurface)
                             }
-                            IconButton(onClick = {
-                                viewModel.share { result ->
-                                    result.onFailure { scope.launch { snackbar.showSnackbar(shareFailedMsg) } }
-                                }
-                            }) {
-                                Icon(Icons.Default.Share, stringResource(R.string.share_logs))
+                            InstrumentBarIconButton(
+                                onClick = {
+                                    viewModel.share { result ->
+                                        result.onFailure { scope.launch { toast.show(shareFailedMsg) } }
+                                    }
+                                },
+                                tooltip = stringResource(R.string.share_logs),
+                            ) {
+                                Icon(Icons.Default.Share, stringResource(R.string.share_logs), tint = MaterialTheme.colorScheme.onSurface)
                             }
-                            Box {
-                                IconButton(onClick = { menuOpen = true }) {
-                                    Icon(Icons.Default.MoreVert, stringResource(R.string.more))
+                            val menuActions = buildList {
+                                add(stringResource(R.string.crash_export_zip) to ({ zipLauncher.launch(viewModel.zipFileName()) }))
+                                add(stringResource(R.string.crash_export_text) to ({ txtLauncher.launch(viewModel.txtFileName()) }))
+                                if (!ui.isExample) {
+                                    if (crash.remoteEndpoint == null && crash.packageName != null) {
+                                        add(stringResource(R.string.crash_open_app) to ({ viewModel.openAppInfo() }))
+                                    }
+                                    add(stringResource(R.string.crash_open_channel) to ({ viewModel.openChannel() }))
+                                    if (crash.packageName != null) {
+                                        add(stringResource(if (ui.ignored) R.string.crash_unignore else R.string.crash_ignore) to ({
+                                            val message = if (ui.ignored) unignoredMsg else ignoredMsg
+                                            viewModel.toggleIgnore()
+                                            scope.launch { toast.show(message) }
+                                        }))
+                                    }
+                                    add(stringResource(R.string.delete) to ({ viewModel.delete(onBack) }))
                                 }
-                                DropdownMenu(expanded = menuOpen, onDismissRequest = { menuOpen = false }) {
-                                    CrashMenuAction(R.string.crash_export_zip, { menuOpen = false }) {
-                                        zipLauncher.launch(viewModel.zipFileName())
-                                    }
-                                    CrashMenuAction(R.string.crash_export_text, { menuOpen = false }) {
-                                        txtLauncher.launch(viewModel.txtFileName())
-                                    }
-                                    if (!ui.isExample) {
-                                        HorizontalDivider()
-                                        if (crash.remoteEndpoint == null && crash.packageName != null) {
-                                            CrashMenuAction(R.string.crash_open_app, { menuOpen = false }, viewModel::openAppInfo)
-                                        }
-                                        CrashMenuAction(R.string.crash_open_channel, { menuOpen = false }, viewModel::openChannel)
-                                        if (crash.packageName != null) {
-                                            CrashMenuAction(
-                                                if (ui.ignored) R.string.crash_unignore else R.string.crash_ignore,
-                                                { menuOpen = false },
-                                            ) {
-                                                val message = if (ui.ignored) unignoredMsg else ignoredMsg
-                                                viewModel.toggleIgnore()
-                                                scope.launch { snackbar.showSnackbar(message) }
-                                            }
-                                        }
-                                        HorizontalDivider()
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.delete), color = MaterialTheme.colorScheme.error) },
-                                            onClick = {
-                                                menuOpen = false
-                                                viewModel.delete(onBack)
-                                            },
-                                        )
-                                    }
-                                }
+                            }
+                            MochiIconDropdown(
+                                expanded = menuOpen,
+                                onExpandedChange = { menuOpen = it },
+                                items = menuActions.map { MochiItem(label = it.first, destructive = it.first == stringResource(R.string.delete)) }.toImmutableList(),
+                                onItemClick = { index -> menuActions.getOrNull(index)?.second?.invoke() },
+                            ) {
+                                Icon(Icons.Default.MoreVert, stringResource(R.string.more), tint = MaterialTheme.colorScheme.onSurface)
                             }
                         }
                     },
@@ -245,16 +229,28 @@ fun CrashDetailsScreen(
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
                 CrashIdentity(crash)
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
                         stringResource(R.string.crash_event_log),
                         modifier = Modifier.weight(1f).semantics { heading() },
                         style = MaterialTheme.typography.titleSmall,
                     )
-                    IconToggleButton(checked = ui.wrap, onCheckedChange = viewModel::setWrap) {
+                    SleuthToggleIconButton(
+                        checked = ui.wrap,
+                        onCheckedChange = viewModel::setWrap,
+                        tooltip = stringResource(R.string.crash_wrap),
+                    ) {
                         Icon(Icons.AutoMirrored.Filled.WrapText, stringResource(R.string.crash_wrap))
                     }
-                    IconButton(onClick = viewModel::copyStack) {
+                    SleuthIconButton(
+                        onClick = viewModel::copyStack,
+                        tonal = true,
+                        tooltip = stringResource(R.string.copy),
+                    ) {
                         Icon(Icons.Default.ContentCopy, stringResource(R.string.copy))
                     }
                 }
@@ -282,17 +278,8 @@ fun CrashDetailsScreen(
             }
         }
     }
-}
-
-@Composable
-private fun CrashMenuAction(@StringRes label: Int, dismiss: () -> Unit, onClick: () -> Unit) {
-    DropdownMenuItem(
-        text = { Text(stringResource(label)) },
-        onClick = {
-            dismiss()
-            onClick()
-        },
-    )
+        SleuthToastHost(toast)
+    }
 }
 
 @Composable
@@ -306,9 +293,16 @@ private fun CrashIdentity(crash: CrashEventEntity) {
             verticalAlignment = Alignment.CenterVertically,
         ) {
             if (icon != null) {
-                Image(icon, null, Modifier.size(44.dp).clip(MaterialTheme.shapes.medium))
+                Image(icon, null, Modifier.size(44.dp).clip(MochiRoundedRectangle(12.dp)))
             } else {
-                SleuthGraphic(R.drawable.sleuth_crash, Modifier.size(44.dp))
+                MochiListIconTile(
+                    containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                    contentColor = MaterialTheme.colorScheme.primary,
+                    size = 44.dp,
+                    cornerRadius = 12.dp,
+                ) {
+                    SleuthGraphic(R.drawable.sleuth_crash, Modifier.size(28.dp))
+                }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(title, style = MaterialTheme.typography.titleMedium)

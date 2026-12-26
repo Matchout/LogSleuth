@@ -34,12 +34,14 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.onSubscription
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -67,7 +69,6 @@ data class StreamUiState(
     val regexInvalid: Boolean = false,
     val paused: Boolean = false,
     val pausedIncoming: Int = 0,
-    val recording: RecordingState = RecordingState(),
     val apps: List<AppChoice> = emptyList(),
     val presets: List<LogFilter> = emptyList(),
     val searching: Boolean = false,
@@ -111,6 +112,18 @@ class StreamViewModel @Inject constructor(
 
     private val _ui = MutableStateFlow(StreamUiState())
     val ui: StateFlow<StreamUiState> = _ui.asStateFlow()
+
+    /**
+     * Recording progress ticks separately from [ui] so a busy stream does not
+     * recompose the whole screen; only the recording banner observes it.
+     */
+    val recordingState: StateFlow<RecordingState> = recordingManager.state
+
+    /** Start/stop flag only: banner progress ticks never recompose the screen. */
+    val recordingActive: StateFlow<Boolean> = recordingManager.state
+        .map { it.isRecording }
+        .distinctUntilChanged()
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), recordingManager.state.value.isRecording)
 
     /** Owns the three lists; its edits are mirrored onto [entries] on the main thread. */
     private val pipeline = LogListPipeline(
@@ -180,7 +193,6 @@ class StreamViewModel @Inject constructor(
                     lastSessionId = r.sessionId
                     lastBackfill = r.backfillCount
                 }
-                _ui.update { it.copy(recording = r) }
                 if (wasRecording && !r.isRecording && lastSessionId != null) {
                     val id = lastSessionId
                     val backfill = lastBackfill
@@ -315,17 +327,17 @@ class StreamViewModel @Inject constructor(
      * computed on demand (dialog open), not per publish, since a full
      * 20k-entry scan per batch would be pure waste.
      */
-    suspend fun appGroups(): List<io.github.shiaho777.logsleuth.app.core.apps.AppLogGroup> {
-        val entries = pipeline.allEntries()
-        val isRemote = entries.firstOrNull()?.remoteEndpoint != null
-        val remotePackages = if (isRemote) {
-            entries.mapNotNull { entry ->
-                entry.uid?.let { uid -> entry.remotePackage?.let { uid to it } }
-            }.toMap()
-        } else emptyMap()
-        val launchable = if (isRemote) emptySet() else installedApps.load().mapTo(HashSet()) { it.packageName }
-        val pm = context.packageManager
-        return withContext(Dispatchers.Default) {
+    suspend fun appGroups(): List<io.github.shiaho777.logsleuth.app.core.apps.AppLogGroup> =
+        withContext(Dispatchers.Default) {
+            val entries = pipeline.allEntries()
+            val isRemote = entries.firstOrNull()?.remoteEndpoint != null
+            val remotePackages = if (isRemote) {
+                entries.mapNotNull { entry ->
+                    entry.uid?.let { uid -> entry.remotePackage?.let { uid to it } }
+                }.toMap()
+            } else emptyMap()
+            val launchable = if (isRemote) emptySet() else installedApps.load().mapTo(HashSet()) { it.packageName }
+            val pm = context.packageManager
             groupEntriesByApp(
                 entries = entries,
                 unattributedLabel = context.getString(R.string.scope_unattributed),
@@ -345,7 +357,6 @@ class StreamViewModel @Inject constructor(
                 pkg to label
             }
         }
-    }
 
     /** Removes entries belonging to [uids] (null uid = unattributed group). */
     fun clearApps(uids: Set<Int?>) {
@@ -368,7 +379,7 @@ class StreamViewModel @Inject constructor(
 
     fun toggleRecordingPause() {
         viewModelScope.launch {
-            if (_ui.value.recording.paused) recordingManager.resume()
+            if (recordingManager.state.value.paused) recordingManager.resume()
             else recordingManager.pause()
         }
     }

@@ -1,112 +1,124 @@
 package io.github.shiaho777.logsleuth.app.ui.theme
 
+import android.os.Build
 import androidx.compose.foundation.isSystemInDarkTheme
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialExpressiveTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
+import androidx.compose.material3.dynamicDarkColorScheme
+import androidx.compose.material3.dynamicLightColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.compositionLocalOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import ui.feice.mochi.material3.MochiMaterialTheme
+import ui.feice.mochi.shape.MochiRoundedRectangle
 
 private val LightColors = lightColorScheme(
-    primary = Color(0xFF245C52),
+    primary = Color(0xFF006B5E),
     onPrimary = Color.White,
-    primaryContainer = Color(0xFFDDEAE4),
-    onPrimaryContainer = Color(0xFF173E37),
-    inversePrimary = Color(0xFFA7CBBF),
-    secondary = Color(0xFF505A55),
+    primaryContainer = Color(0xFF9FF3DA),
+    onPrimaryContainer = Color(0xFF002F28),
+    inversePrimary = Color(0xFF80D7BF),
+    secondary = Color(0xFF6452A0),
     onSecondary = Color.White,
-    secondaryContainer = Color(0xFFE7E9E4),
-    onSecondaryContainer = Color(0xFF303834),
-    tertiary = Color(0xFF525950),
+    secondaryContainer = Color(0xFFE9DDFF),
+    onSecondaryContainer = Color(0xFF27134F),
+    tertiary = Color(0xFF934B2D),
     onTertiary = Color.White,
-    tertiaryContainer = Color(0xFFECEDE7),
-    onTertiaryContainer = Color(0xFF353C34),
-    background = Color(0xFFF7F7F3),
-    onBackground = Color(0xFF222724),
-    surface = Color(0xFFF7F7F3),
-    onSurface = Color(0xFF222724),
-    surfaceVariant = Color(0xFFE8EAE4),
-    onSurfaceVariant = Color(0xFF4C554F),
-    surfaceTint = Color.Transparent,
-    inverseSurface = Color(0xFF2D332F),
-    inverseOnSurface = Color(0xFFF1F2EC),
-    error = Color(0xFFA82F36),
+    tertiaryContainer = Color(0xFFFFDBCB),
+    onTertiaryContainer = Color(0xFF351000),
+    background = Color(0xFFF5FBF7),
+    onBackground = Color(0xFF17201C),
+    surface = Color(0xFFF5FBF7),
+    onSurface = Color(0xFF17201C),
+    surfaceVariant = Color(0xFFDAE5DE),
+    onSurfaceVariant = Color(0xFF3F4943),
+    surfaceTint = Color(0xFF006B5E),
+    inverseSurface = Color(0xFF2C3530),
+    inverseOnSurface = Color(0xFFEBF3ED),
+    error = Color(0xFFBA1A1A),
     onError = Color.White,
-    errorContainer = Color(0xFFFCE2E1),
-    onErrorContainer = Color(0xFF751A22),
-    outline = Color(0xFF646D66),
-    outlineVariant = Color(0xFFDADDDA),
-    surfaceBright = Color(0xFFFCFCF9),
-    surfaceDim = Color(0xFFE0E3DC),
-    surfaceContainerLowest = Color(0xFFFFFFFF),
-    surfaceContainerLow = Color(0xFFFBFBF8),
-    surfaceContainer = Color(0xFFEEEFEA),
-    surfaceContainerHigh = Color(0xFFE9EBE5),
-    surfaceContainerHighest = Color(0xFFE3E6DF),
+    errorContainer = Color(0xFFFFDAD6),
+    onErrorContainer = Color(0xFF410002),
+    outline = Color(0xFF6F7972),
+    outlineVariant = Color(0xFFBECAC2),
+    surfaceBright = Color(0xFFF5FBF7),
+    surfaceDim = Color(0xFFD4DDD6),
+    surfaceContainerLowest = Color.White,
+    surfaceContainerLow = Color(0xFFEFF6F0),
+    surfaceContainer = Color(0xFFE9F0EA),
+    surfaceContainerHigh = Color(0xFFE3EBE4),
+    surfaceContainerHighest = Color(0xFFDDE5DE),
 )
 
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFFA7CBBF),
-    onPrimary = Color(0xFF173E37),
-    primaryContainer = Color(0xFF293F37),
-    onPrimaryContainer = Color(0xFFD3E6DE),
-    inversePrimary = Color(0xFF245C52),
-    secondary = Color(0xFFB8C2BB),
-    onSecondary = Color(0xFF29342D),
-    secondaryContainer = Color(0xFF2A332E),
-    onSecondaryContainer = Color(0xFFDDE4DD),
-    tertiary = Color(0xFFBBC3B6),
-    onTertiary = Color(0xFF2D352B),
-    tertiaryContainer = Color(0xFF30372F),
-    onTertiaryContainer = Color(0xFFDCE3D8),
-    background = Color(0xFF171A18),
-    onBackground = Color(0xFFEAEDE6),
-    surface = Color(0xFF171A18),
-    onSurface = Color(0xFFEAEDE6),
-    surfaceVariant = Color(0xFF2B312D),
-    onSurfaceVariant = Color(0xFFB9C3BA),
-    surfaceTint = Color.Transparent,
-    inverseSurface = Color(0xFFE5E9DF),
-    inverseOnSurface = Color(0xFF282E29),
-    error = Color(0xFFFFAAAB),
-    onError = Color(0xFF5F1019),
-    errorContainer = Color(0xFF4F2327),
-    onErrorContainer = Color(0xFFFFCCCB),
-    outline = Color(0xFF929D93),
-    outlineVariant = Color(0xFF3B443D),
-    surfaceBright = Color(0xFF333B35),
-    surfaceDim = Color(0xFF171A18),
-    surfaceContainerLowest = Color(0xFF111412),
-    surfaceContainerLow = Color(0xFF1D211E),
-    surfaceContainer = Color(0xFF222723),
-    surfaceContainerHigh = Color(0xFF282E29),
-    surfaceContainerHighest = Color(0xFF2E352F),
+    primary = Color(0xFF80D7BF),
+    onPrimary = Color(0xFF00382F),
+    primaryContainer = Color(0xFF005145),
+    onPrimaryContainer = Color(0xFF9FF3DA),
+    inversePrimary = Color(0xFF006B5E),
+    secondary = Color(0xFFCDBDFF),
+    onSecondary = Color(0xFF352366),
+    secondaryContainer = Color(0xFF4C3B83),
+    onSecondaryContainer = Color(0xFFE9DDFF),
+    tertiary = Color(0xFFFFB599),
+    onTertiary = Color(0xFF552006),
+    tertiaryContainer = Color(0xFF74351A),
+    onTertiaryContainer = Color(0xFFFFDBCB),
+    background = Color(0xFF0F1512),
+    onBackground = Color(0xFFDDE5DE),
+    surface = Color(0xFF0F1512),
+    onSurface = Color(0xFFDDE5DE),
+    surfaceVariant = Color(0xFF3F4943),
+    onSurfaceVariant = Color(0xFFBECAC2),
+    surfaceTint = Color(0xFF80D7BF),
+    inverseSurface = Color(0xFFDDE5DE),
+    inverseOnSurface = Color(0xFF2C3530),
+    error = Color(0xFFFFB4AB),
+    onError = Color(0xFF690005),
+    errorContainer = Color(0xFF93000A),
+    onErrorContainer = Color(0xFFFFDAD6),
+    outline = Color(0xFF89958D),
+    outlineVariant = Color(0xFF3F4943),
+    surfaceBright = Color(0xFF353C37),
+    surfaceDim = Color(0xFF0F1512),
+    surfaceContainerLowest = Color(0xFF0A100D),
+    surfaceContainerLow = Color(0xFF17201B),
+    surfaceContainer = Color(0xFF1B241F),
+    surfaceContainerHigh = Color(0xFF263029),
+    surfaceContainerHighest = Color(0xFF313B34),
 )
 
 private val SleuthTypography = Typography().let { type ->
     type.copy(
-        headlineLarge = type.headlineLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.7).sp),
-        headlineMedium = type.headlineMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
-        titleLarge = type.titleLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.35).sp),
-        titleMedium = type.titleMedium.copy(fontWeight = FontWeight.SemiBold),
+        displayLarge = type.displayLarge.copy(fontWeight = FontWeight.Bold, letterSpacing = (-1.2).sp),
+        displayMedium = type.displayMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp),
+        displaySmall = type.displaySmall.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
+        headlineLarge = type.headlineLarge.copy(fontSize = 32.sp, lineHeight = 38.sp, fontWeight = FontWeight.Bold, letterSpacing = (-0.5).sp),
+        headlineMedium = type.headlineMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.3).sp),
+        headlineSmall = type.headlineSmall.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp),
+        titleLarge = type.titleLarge.copy(fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp),
+        titleMedium = type.titleMedium.copy(fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.SemiBold, letterSpacing = 0.sp),
+        bodyLarge = type.bodyLarge.copy(fontSize = 16.sp, lineHeight = 22.sp),
         labelLarge = type.labelLarge.copy(fontWeight = FontWeight.SemiBold),
     )
 }
 
 private val SleuthShapes = Shapes(
-    extraSmall = RoundedCornerShape(8.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(22.dp),
-    extraLarge = RoundedCornerShape(28.dp),
+    extraSmall = MochiRoundedRectangle(6.dp),
+    small = MochiRoundedRectangle(10.dp),
+    medium = MochiRoundedRectangle(14.dp),
+    large = MochiRoundedRectangle(20.dp),
+    extraLarge = MochiRoundedRectangle(28.dp),
 )
 
 /** Multiplier applied to log row text sizes (compact 0.85 / default 1 / comfortable 1.15). */
@@ -162,15 +174,23 @@ fun LogSleuthTheme(
         "dark" -> true
         else -> isSystemInDarkTheme()
     }
+    val context = LocalContext.current
+    val colors = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+        if (dark) dynamicDarkColorScheme(context) else dynamicLightColorScheme(context)
+    } else {
+        if (dark) DarkColors else LightColors
+    }
     MaterialExpressiveTheme(
-        colorScheme = if (dark) DarkColors else LightColors,
+        colorScheme = colors.copy(background = if (dark) colors.background else colors.surfaceContainer),
         motionScheme = SleuthMotion,
         typography = SleuthTypography,
         shapes = SleuthShapes,
     ) {
-        CompositionLocalProvider(
-            LocalLevelColors provides if (dark) DarkLevelPalette else LightLevelPalette,
-            content = content,
-        )
+        MochiMaterialTheme(useMochiControls = true) {
+            CompositionLocalProvider(
+                LocalLevelColors provides if (dark) DarkLevelPalette else LightLevelPalette,
+                content = content,
+            )
+        }
     }
 }

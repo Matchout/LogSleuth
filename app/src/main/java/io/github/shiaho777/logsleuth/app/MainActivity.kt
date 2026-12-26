@@ -1,5 +1,7 @@
 package io.github.shiaho777.logsleuth.app
 
+import ui.feice.mochi.basic.MochiSurface
+import androidx.compose.ui.graphics.RectangleShape
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -12,7 +14,6 @@ import androidx.core.view.WindowCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberCoroutineScope
@@ -127,7 +128,12 @@ class MainActivity : ComponentActivity() {
                     LocalAppIconCache provides iconCache,
                     LocalLogRowPrefs provides rowPrefs,
                 ) {
-                    Surface(modifier = Modifier.fillMaxSize()) {
+                    MochiSurface(
+                        modifier = Modifier.fillMaxSize(),
+                        shape = RectangleShape,
+                        color = MaterialTheme.colorScheme.surface,
+                        contentColor = MaterialTheme.colorScheme.onSurface,
+                    ) {
                         LogSleuthNavHost(
                             navController = navController,
                             startDestination = startDestination,

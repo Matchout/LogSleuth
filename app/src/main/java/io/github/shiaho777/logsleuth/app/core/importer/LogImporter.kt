@@ -7,7 +7,6 @@ import io.github.shiaho777.logsleuth.app.core.logcat.SessionLogMetadata
 import io.github.shiaho777.logsleuth.app.core.logcat.ParsedLine
 import io.github.shiaho777.logsleuth.app.data.db.SessionDao
 import io.github.shiaho777.logsleuth.app.data.db.SessionEntity
-import java.io.BufferedWriter
 import java.io.File
 import java.io.InputStream
 import java.util.zip.ZipInputStream

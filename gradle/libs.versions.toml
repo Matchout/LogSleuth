@@ -7,8 +7,10 @@ appcompat = "1.7.0"
 lifecycle = "2.9.4"
 activityCompose = "1.12.4"
 composeBom = "2026.06.01"
-material3 = "1.5.0-alpha17"
+material3 = "1.5.0-alpha18"
 materialIcons = "1.7.8"
+mochi = "0.7.0"
+collectionsImmutable = "0.5.2"
 navigationCompose = "2.9.7"
 hilt = "2.58"
 hiltNavigationCompose = "1.2.0"
@@ -34,6 +36,8 @@ compose-ui-tooling = { group = "androidx.compose.ui", name = "ui-tooling" }
 compose-ui-tooling-preview = { group = "androidx.compose.ui", name = "ui-tooling-preview" }
 compose-material3 = { group = "androidx.compose.material3", name = "material3", version.ref = "material3" }
 compose-material-icons-extended = { group = "androidx.compose.material", name = "material-icons-extended", version.ref = "materialIcons" }
+mochi-material3 = { group = "io.github.feice11", name = "mochi-material3", version.ref = "mochi" }
+kotlinx-collections-immutable = { group = "org.jetbrains.kotlinx", name = "kotlinx-collections-immutable", version.ref = "collectionsImmutable" }
 compose-foundation = { group = "androidx.compose.foundation", name = "foundation" }
 
 navigation-compose = { group = "androidx.navigation", name = "navigation-compose", version.ref = "navigationCompose" }

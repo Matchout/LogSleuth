@@ -2,17 +2,19 @@ package io.github.shiaho777.logsleuth.app.ui.settings
 
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Article
 import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Cable
@@ -21,12 +23,11 @@ import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.SmartToy
 import androidx.compose.material.icons.outlined.Tune
 import androidx.compose.material.icons.outlined.Videocam
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -40,6 +41,10 @@ import io.github.shiaho777.logsleuth.app.R
 import io.github.shiaho777.logsleuth.app.core.logcat.AccessKind
 import io.github.shiaho777.logsleuth.app.ui.guide.tourTarget
 import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentTopBar
+import ui.feice.mochi.basic.MochiSkeleton
+import ui.feice.mochi.list.MochiListDefaults
+import ui.feice.mochi.shape.MochiRoundedRectangle
+import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentBackButton
 
 internal enum class SettingsPage(
     val path: String,
@@ -75,45 +80,61 @@ internal fun SettingsScreen(
                     title = stringResource(SettingsPage.ACCESS.title),
                     subtitle = access.kind.label(),
                     icon = SettingsPage.ACCESS.icon,
+                    tileColor = MaterialTheme.colorScheme.primary,
                     onClick = { onOpenPage(SettingsPage.ACCESS) },
+                    index = 0, count = 4,
                 )
-                SettingsDivider(withIcon = true)
-                SettingsPageLink(SettingsPage.STREAM, onOpenPage)
-                SettingsDivider(withIcon = true)
-                SettingsPageLink(SettingsPage.RECORDING, onOpenPage)
-                SettingsDivider(withIcon = true)
-                SettingsPageLink(SettingsPage.CRASHES, onOpenPage)
+                SettingsDivider()
+                SettingsPageLink(SettingsPage.STREAM, onOpenPage, 1, 4)
+                SettingsDivider()
+                SettingsPageLink(SettingsPage.RECORDING, onOpenPage, 2, 4)
+                SettingsDivider()
+                SettingsPageLink(SettingsPage.CRASHES, onOpenPage, 3, 4)
             }
         }
         SettingsGroup(R.string.settings_group_integrations) {
             SettingsPanel {
-                SettingsPageLink(SettingsPage.AUTOMATION, onOpenPage)
-                SettingsDivider(withIcon = true)
+                SettingsPageLink(SettingsPage.AUTOMATION, onOpenPage, 0, 2)
+                SettingsDivider()
                 SettingsLink(
                     title = stringResource(R.string.mcp_title),
                     subtitle = stringResource(R.string.settings_mcp_summary),
                     icon = Icons.Outlined.SmartToy,
+                    tileColor = MaterialTheme.colorScheme.tertiary,
                     onClick = onOpenMcp,
+                    index = 1, count = 2,
                 )
             }
         }
         SettingsGroup(R.string.settings_group_app) {
             SettingsPanel {
-                SettingsPageLink(SettingsPage.PREFERENCES, onOpenPage)
-                SettingsDivider(withIcon = true)
-                SettingsPageLink(SettingsPage.ABOUT, onOpenPage)
+                SettingsPageLink(SettingsPage.PREFERENCES, onOpenPage, 0, 2)
+                SettingsDivider()
+                SettingsPageLink(SettingsPage.ABOUT, onOpenPage, 1, 2)
             }
         }
     }
 }
 
 @Composable
-private fun SettingsPageLink(page: SettingsPage, onOpenPage: (SettingsPage) -> Unit) {
+private fun SettingsPageLink(page: SettingsPage, onOpenPage: (SettingsPage) -> Unit, index: Int, count: Int) {
+    val colors = MaterialTheme.colorScheme
+    val tileColor = when (page) {
+        SettingsPage.ACCESS -> colors.primary
+        SettingsPage.STREAM -> colors.tertiary
+        SettingsPage.RECORDING -> colors.secondary
+        SettingsPage.CRASHES -> colors.error
+        SettingsPage.AUTOMATION -> colors.primary
+        SettingsPage.PREFERENCES -> colors.secondary
+        SettingsPage.ABOUT -> colors.onSurfaceVariant
+    }
     SettingsLink(
         title = stringResource(page.title),
         subtitle = stringResource(page.summary),
         icon = page.icon,
+        tileColor = tileColor,
         onClick = { onOpenPage(page) },
+        index = index, count = count,
     )
 }
 
@@ -129,15 +150,39 @@ internal fun SettingsDetailScreen(
 ) {
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     SettingsScaffold(title = stringResource(page.title), onBack = onBack) {
-        val currentSettings = settings ?: return@SettingsScaffold
-        when (page) {
-            SettingsPage.ACCESS -> AccessSettings(currentSettings, viewModel, onOpenSetup)
-            SettingsPage.STREAM -> StreamSettings(currentSettings, viewModel)
-            SettingsPage.RECORDING -> RecordingSettings(currentSettings, viewModel)
-            SettingsPage.CRASHES -> CrashSettings(currentSettings, viewModel)
-            SettingsPage.AUTOMATION -> AutomationSettings(currentSettings, viewModel, onOpenAutomation)
-            SettingsPage.PREFERENCES -> AppPreferences(currentSettings, viewModel)
-            SettingsPage.ABOUT -> AboutSettings(viewModel, onOpenWelcome, onOpenGuide)
+        val currentSettings = settings
+        if (currentSettings == null) {
+            SettingsSkeleton()
+        } else {
+            when (page) {
+                SettingsPage.ACCESS -> AccessSettings(currentSettings, viewModel, onOpenSetup)
+                SettingsPage.STREAM -> StreamSettings(currentSettings, viewModel)
+                SettingsPage.RECORDING -> RecordingSettings(currentSettings, viewModel)
+                SettingsPage.CRASHES -> CrashSettings(currentSettings, viewModel)
+                SettingsPage.AUTOMATION -> AutomationSettings(currentSettings, viewModel, onOpenAutomation)
+                SettingsPage.PREFERENCES -> AppPreferences(currentSettings, viewModel)
+                SettingsPage.ABOUT -> AboutSettings(viewModel, onOpenWelcome, onOpenGuide)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsSkeleton() {
+    Column(verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing)) {
+        repeat(2) {
+            Column(verticalArrangement = Arrangement.spacedBy(MochiListDefaults.HeaderGap)) {
+                MochiSkeleton(loading = true, shape = MochiRoundedRectangle(8.dp)) {
+                    Box(Modifier.padding(start = 4.dp).width(120.dp).height(16.dp))
+                }
+                MochiSkeleton(
+                    loading = true,
+                    shape = MochiRoundedRectangle(MochiListDefaults.SectionCorner),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Box(Modifier.fillMaxWidth().height(172.dp))
+                }
+            }
         }
     }
 }
@@ -149,9 +194,13 @@ internal fun SettingsScaffold(
     onBack: (() -> Unit)? = null,
     content: @Composable () -> Unit,
 ) {
+    val scroll = rememberScrollState()
     Scaffold(
         topBar = {
-            SettingsTopBar(title, onBack)
+            InstrumentTopBar(
+                title = title,
+                navigationIcon = if (onBack != null) ({ InstrumentBackButton(onClick = onBack) }) else null,
+            )
         },
     ) { padding ->
         Column(
@@ -161,13 +210,13 @@ internal fun SettingsScaffold(
                 .consumeWindowInsets(padding)
                 .then(modifier)
                 .imePadding()
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(scroll),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Column(
                 modifier = Modifier.widthIn(max = 580.dp).fillMaxWidth()
-                    .padding(start = 16.dp, top = 6.dp, end = 16.dp, bottom = 24.dp),
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                    .padding(start = 16.dp, top = 8.dp, end = 16.dp, bottom = 32.dp),
+                verticalArrangement = Arrangement.spacedBy(MochiListDefaults.SectionSpacing),
             ) {
                 content()
             }
@@ -190,13 +239,7 @@ internal fun AccessKind.label(): String = stringResource(
 @Composable
 internal fun SettingsTopBar(title: String, onBack: (() -> Unit)?) {
     InstrumentTopBar(
-        title = { Text(title) },
-        navigationIcon = {
-            if (onBack != null) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.navigate_back))
-                }
-            }
-        },
+        title = title,
+        navigationIcon = if (onBack != null) ({ InstrumentBackButton(onClick = onBack) }) else null,
     )
 }

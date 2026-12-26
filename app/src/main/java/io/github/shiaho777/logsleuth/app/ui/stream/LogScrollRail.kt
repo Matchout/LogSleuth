@@ -1,5 +1,7 @@
 package io.github.shiaho777.logsleuth.app.ui.stream
 
+import ui.feice.mochi.shape.MochiRoundedRectangle
+import ui.feice.mochi.basic.MochiSurface
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -11,19 +13,17 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyListState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -113,7 +113,17 @@ internal fun LogScrollRail(
     onScrubTo: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val total = entries.size
+    // Buffer appends land several times a second; throttle the count read here
+    // so the rail doesn't recompose its canvas and pill on every batch. Gestures
+    // read the live size directly.
+    var total by remember { mutableIntStateOf(0) }
+    LaunchedEffect(Unit) {
+        while (isActive) {
+            val size = entries.size
+            if (size != total) total = size
+            delay(BUCKET_REFRESH_MS)
+        }
+    }
     // derivedStateOf keeps the rail from recomposing on unrelated layout
     // passes; it still fires when the viewport size or item count changes.
     val scrollable by remember {
@@ -153,7 +163,7 @@ internal fun LogScrollRail(
     val bucketCount = with(density) {
         if (railHeight <= 0f) 0 else (railHeight / BandStep.toPx()).toInt().coerceIn(1, 400)
     }
-    val buckets = rememberLevelBuckets(entries, bucketCount)
+    val buckets = rememberLevelBuckets(entries, bucketCount, listState)
     // Read in composition: the Canvas draw scope below is not composable.
     val levelPalette = LocalLevelColors.current
 
@@ -172,10 +182,6 @@ internal fun LogScrollRail(
             pillVisible = false
         }
     }
-
-    // Captured so an in-flight drag is never restarted by layout changes.
-    val thumbNow = rememberUpdatedState(thumbPx)
-    val totalNow = rememberUpdatedState(total)
 
     val thumbExtra = animateDpAsState(
         targetValue = if (scrubbing) ScrubGrow else 0.dp,
@@ -218,17 +224,23 @@ internal fun LogScrollRail(
                         haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                         scrubbing = true
                         showPill()
+                        fun liveThumb(): Float = ScrollRailMath.thumbHeight(
+                            size.height.toFloat(),
+                            listState.layoutInfo.visibleItemsInfo.size,
+                            entries.size,
+                            minThumbPx,
+                        )
                         scrubProgress = ScrollRailMath.progressForDrag(
                             yPx = down.position.y,
                             railPx = size.height.toFloat(),
-                            thumbPx = thumbNow.value,
+                            thumbPx = liveThumb(),
                         )
                         // Only report when the row changes: a pixel of finger
                         // travel rarely maps to a new row, and each report
                         // parks the viewport.
                         var lastIndex = ScrollRailMath.indexForProgress(
                             scrubProgress,
-                            totalNow.value,
+                            entries.size,
                         )
                         onScrubTo(lastIndex)
                         var lastY = down.position.y
@@ -241,11 +253,11 @@ internal fun LogScrollRail(
                                 scrubProgress = ScrollRailMath.progressForDrag(
                                     yPx = lastY,
                                     railPx = size.height.toFloat(),
-                                    thumbPx = thumbNow.value,
+                                    thumbPx = liveThumb(),
                                 )
                                 val next = ScrollRailMath.indexForProgress(
                                     scrubProgress,
-                                    totalNow.value,
+                                    entries.size,
                                 )
                                 if (next != lastIndex) {
                                     lastIndex = next
@@ -342,13 +354,11 @@ private fun PositionPill(
     modifier: Modifier = Modifier,
 ) {
     val numbers = remember { NumberFormat.getIntegerInstance() }
-    Surface(
+    MochiSurface(
         modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
+        shape = MochiRoundedRectangle(14.dp),
         color = MaterialTheme.colorScheme.surfaceVariant,
         contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
-        tonalElevation = 3.dp,
-        shadowElevation = 6.dp,
     ) {
         Column(Modifier.padding(horizontal = 12.dp, vertical = 7.dp)) {
             Text(
@@ -374,24 +384,28 @@ private fun PositionPill(
  * shift), at most every [BUCKET_REFRESH_MS].
  */
 @Composable
-private fun rememberLevelBuckets(entries: List<UiLogEntry>, buckets: Int): IntArray {
+private fun rememberLevelBuckets(entries: List<UiLogEntry>, buckets: Int, listState: LazyListState): IntArray {
     var levels by remember { mutableStateOf(IntArray(0)) }
     LaunchedEffect(buckets) {
         if (buckets <= 0) return@LaunchedEffect
         var lastSize = -1
         var lastHead = Long.MIN_VALUE
         while (isActive) {
-            val size = entries.size
-            val head = entries.firstOrNull()?.seq ?: -1L
-            if (size != lastSize || head != lastHead) {
-                lastSize = size
-                lastHead = head
-                // Read on the composition thread: `entries` is a SnapshotStateList
-                // mutated by the list pipeline on the main thread, and a
-                // background pass could resolve its size and an index against
-                // different snapshots. One pass over a 20k buffer is
-                // sub-millisecond and this runs at most every BUCKET_REFRESH_MS.
-                levels = ScrollRailMath.bucketLevels(entries, buckets)
+            // Skip the full-buffer pass while the finger is on the list; the
+            // fingerprint can catch up once scrolling settles.
+            if (!listState.isScrollInProgress) {
+                val size = entries.size
+                val head = entries.firstOrNull()?.seq ?: -1L
+                if (size != lastSize || head != lastHead) {
+                    lastSize = size
+                    lastHead = head
+                    // Read on the composition thread: `entries` is a SnapshotStateList
+                    // mutated by the list pipeline on the main thread, and a
+                    // background pass could resolve its size and an index against
+                    // different snapshots. One pass over a 20k buffer is
+                    // sub-millisecond and this runs at most every BUCKET_REFRESH_MS.
+                    levels = ScrollRailMath.bucketLevels(entries, buckets)
+                }
             }
             delay(BUCKET_REFRESH_MS)
         }

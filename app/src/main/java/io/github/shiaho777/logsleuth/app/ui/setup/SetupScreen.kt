@@ -1,16 +1,19 @@
 package io.github.shiaho777.logsleuth.app.ui.setup
 
+import androidx.compose.ui.graphics.RectangleShape
+import ui.feice.mochi.basic.MochiSurface
+import ui.feice.mochi.basic.rememberMochiToastState
 import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import androidx.annotation.StringRes
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.consumeWindowInsets
@@ -21,10 +24,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.outlined.Cable
 import androidx.compose.material.icons.outlined.ContentCopy
@@ -35,17 +36,9 @@ import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.Terminal
-import androidx.compose.material3.Button
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarHost
-import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -61,7 +54,6 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -77,11 +69,29 @@ import io.github.shiaho777.logsleuth.app.core.root.RootStatus
 import io.github.shiaho777.logsleuth.app.core.shizuku.ShizukuStatus
 import io.github.shiaho777.logsleuth.app.data.prefs.AppLocales
 import io.github.shiaho777.logsleuth.app.ui.components.SetupLanguageMenu
-import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentPanel
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthOutlinedButton
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthPrimaryButton
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthToastHost
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthTonalButton
+import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentBackButton
 import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentTopBar
 import io.github.shiaho777.logsleuth.app.ui.theme.SleuthGraphic
 import io.github.shiaho777.logsleuth.app.ui.theme.SleuthMotion
+import io.github.shiaho777.logsleuth.app.ui.theme.sleuthCardColor
+import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.launch
+import ui.feice.mochi.basic.MochiHorizontalDivider
+import ui.feice.mochi.basic.MochiLogView
+import ui.feice.mochi.basic.MochiLogViewDefaults
+import ui.feice.mochi.basic.MochiSurface
+import ui.feice.mochi.basic.rememberMochiToastState
+import ui.feice.mochi.list.MochiListCard
+import ui.feice.mochi.list.MochiListIconTile
+import ui.feice.mochi.list.MochiListLeadingStyle
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSectionHeader
+import ui.feice.mochi.list.MochiListStatusChip
+import ui.feice.mochi.shape.MochiRoundedRectangle
 
 private enum class SetupMethod {
     SHIZUKU, ADB, ROOT, COLLAPSED
@@ -100,7 +110,7 @@ fun SetupScreen(
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val settings by viewModel.settings.collectAsStateWithLifecycle()
     val context = LocalContext.current
-    val snackbar = remember { SnackbarHostState() }
+    val toast = rememberMochiToastState()
     val scope = rememberCoroutineScope()
     var preferredMethod by rememberSaveable { mutableStateOf<SetupMethod?>(null) }
     val expandedMethod = preferredMethod ?: when {
@@ -146,19 +156,16 @@ fun SetupScreen(
         }
         if (!opened) {
             viewModel.refresh()
-            scope.launch { snackbar.showSnackbar(shizukuOpenFailed) }
+            scope.launch { toast.show(shizukuOpenFailed) }
         }
     }
 
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         topBar = {
             InstrumentTopBar(
-                title = { Text(stringResource(R.string.setup_title)) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Filled.ArrowBack, stringResource(R.string.navigate_back))
-                    }
-                },
+                title = stringResource(R.string.setup_title),
+                navigationIcon = { InstrumentBackButton(onClick = onBack) },
                 actions = {
                     SetupLanguageMenu(current = settings?.language ?: AppLocales.SYSTEM) { tag ->
                         viewModel.setLanguage(tag)
@@ -168,24 +175,23 @@ fun SetupScreen(
             )
         },
         bottomBar = {
-            Surface(color = MaterialTheme.colorScheme.surface) {
+            MochiSurface(shape = androidx.compose.ui.graphics.RectangleShape, color = MaterialTheme.colorScheme.surface) {
                 Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    MochiHorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
                     val action = Modifier.widthIn(max = 560.dp).fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 8.dp).heightIn(min = 48.dp)
                     if (state.granted) {
-                        Button(onClick = finish, modifier = action, enabled = !finishing) {
+                        SleuthPrimaryButton(onClick = finish, modifier = action, enabled = !finishing) {
                             Text(stringResource(R.string.setup_continue))
                         }
                     } else {
-                        OutlinedButton(onClick = finish, modifier = action, enabled = !finishing) {
+                        SleuthOutlinedButton(onClick = finish, modifier = action, enabled = !finishing) {
                             Text(stringResource(R.string.setup_skip))
                         }
                     }
                 }
             }
         },
-        snackbarHost = { SnackbarHost(snackbar) },
     ) { padding ->
         Column(
             modifier = Modifier.fillMaxSize().padding(padding).consumeWindowInsets(padding)
@@ -203,11 +209,9 @@ fun SetupScreen(
                         state.shizukuStatus != ShizukuStatus.READY && state.rootStatus != RootStatus.READY &&
                         Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU,
                 )
-                Text(
-                    stringResource(R.string.setup_method_heading),
+                MochiListSectionHeader(
+                    text = stringResource(R.string.setup_method_heading),
                     modifier = Modifier.padding(start = 4.dp, top = 6.dp).semantics { heading() },
-                    style = MaterialTheme.typography.labelLarge,
-                    color = MaterialTheme.colorScheme.primary,
                 )
 
                 val shizukuReady = state.shizukuStatus == ShizukuStatus.READY
@@ -232,15 +236,15 @@ fun SetupScreen(
                         },
                     )
                     when (state.shizukuStatus) {
-                        ShizukuStatus.NOT_INSTALLED -> FilledTonalButton(onClick = {
+                        ShizukuStatus.NOT_INSTALLED -> SleuthTonalButton(onClick = {
                             openShizuku(Intent(Intent.ACTION_VIEW, Uri.parse("https://shizuku.rikka.app/download/")))
                         }) { Text(stringResource(R.string.setup_get_shizuku)) }
 
-                        ShizukuStatus.NOT_RUNNING -> FilledTonalButton(onClick = {
+                        ShizukuStatus.NOT_RUNNING -> SleuthTonalButton(onClick = {
                             openShizuku(context.packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api"))
                         }) { Text(stringResource(R.string.setup_open_shizuku)) }
 
-                        ShizukuStatus.PERMISSION_REQUIRED -> FilledTonalButton(onClick = viewModel::requestShizukuPermission) {
+                        ShizukuStatus.PERMISSION_REQUIRED -> SleuthTonalButton(onClick = viewModel::requestShizukuPermission) {
                             Text(stringResource(R.string.setup_grant_shizuku))
                         }
 
@@ -257,36 +261,35 @@ fun SetupScreen(
                     onToggle = { toggleMethod(SetupMethod.ADB) },
                 ) {
                     MethodDescription(R.string.setup_adb_desc)
-                    Surface(
+                    MochiLogView(
+                        lines = remember(viewModel.adbCommand) { persistentListOf(viewModel.adbCommand) },
+                        followTail = false,
+                        textStyle = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
+                        colors = MochiLogViewDefaults.colors(
+                            container = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            content = MaterialTheme.colorScheme.onSurface,
+                        ),
+                        shape = MochiRoundedRectangle(16.dp),
+                        contentPadding = PaddingValues(12.dp),
                         modifier = Modifier.fillMaxWidth(),
-                        shape = MaterialTheme.shapes.medium,
-                        color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                    ) {
-                        SelectionContainer {
-                            Text(
-                                viewModel.adbCommand,
-                                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                style = MaterialTheme.typography.bodySmall.copy(fontFamily = FontFamily.Monospace),
-                            )
-                        }
-                    }
+                    )
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         MethodDescription(R.string.setup_adb_prompt_hint)
                     }
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        FilledTonalButton(onClick = {
+                        SleuthTonalButton(onClick = {
                             viewModel.copyAdbCommand()
                             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
-                                scope.launch { snackbar.showSnackbar(copied) }
+                                scope.launch { toast.show(copied) }
                             }
                         }) {
                             Icon(Icons.Outlined.ContentCopy, null, Modifier.size(18.dp))
                             Spacer(Modifier.size(8.dp))
                             Text(stringResource(R.string.setup_copy_command))
                         }
-                        OutlinedButton(onClick = {
+                        SleuthOutlinedButton(onClick = {
                             val found = viewModel.refresh()
-                            scope.launch { snackbar.showSnackbar(if (found) adbFound else adbMissing) }
+                            scope.launch { toast.show(if (found) adbFound else adbMissing) }
                         }) {
                             Icon(Icons.Outlined.Refresh, null, Modifier.size(18.dp))
                             Spacer(Modifier.size(8.dp))
@@ -317,7 +320,7 @@ fun SetupScreen(
                         if (state.rootStatus == RootStatus.DENIED) R.string.setup_root_retry_hint else R.string.setup_root_desc,
                     )
                     if (state.rootStatus == RootStatus.UNKNOWN || state.rootStatus == RootStatus.DENIED) {
-                        FilledTonalButton(onClick = viewModel::requestRoot) {
+                        SleuthTonalButton(onClick = viewModel::requestRoot) {
                             Text(stringResource(R.string.setup_root_grant))
                         }
                     }
@@ -325,29 +328,34 @@ fun SetupScreen(
             }
         }
     }
+        SleuthToastHost(toast)
+    }
 }
 
 @Composable
 private fun SetupSummary(granted: Boolean, showAdbPrompt: Boolean) {
     val colors = MaterialTheme.colorScheme
-    Surface(
+    MochiSurface(
         modifier = Modifier.fillMaxWidth().semantics { liveRegion = LiveRegionMode.Polite },
-        shape = MaterialTheme.shapes.large,
-        color = colors.primaryContainer,
-        contentColor = colors.onPrimaryContainer,
+        shape = MochiRoundedRectangle(26.dp),
+        color = sleuthCardColor(),
+        contentColor = colors.onSurface,
     ) {
         Row(
             modifier = Modifier.fillMaxWidth().padding(14.dp),
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Surface(shape = MaterialTheme.shapes.medium, color = colors.surface) {
-                Box(Modifier.size(44.dp), contentAlignment = Alignment.Center) {
-                    if (granted) {
-                        Icon(Icons.Filled.CheckCircle, null, Modifier.size(24.dp), tint = colors.primary)
-                    } else {
-                        SleuthGraphic(R.drawable.sleuth_access, Modifier.size(28.dp))
-                    }
+            MochiListIconTile(
+                containerColor = colors.primary.copy(alpha = 0.12f),
+                contentColor = colors.primary,
+                size = 44.dp,
+                cornerRadius = 14.dp,
+            ) {
+                if (granted) {
+                    Icon(Icons.Filled.CheckCircle, null, Modifier.size(24.dp), tint = colors.primary)
+                } else {
+                    SleuthGraphic(R.drawable.sleuth_access, Modifier.size(28.dp))
                 }
             }
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
@@ -389,48 +397,54 @@ private fun MethodCard(
     }
     val expandState = stringResource(if (expanded) R.string.filter_state_expanded else R.string.filter_state_collapsed)
 
-    InstrumentPanel(Modifier.fillMaxWidth()) {
+    MochiListCard(
+        modifier = Modifier.fillMaxWidth(),
+        showDividers = false,
+        animateHeight = false,
+    ) {
         Column(Modifier.fillMaxWidth()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().clickable(role = Role.Button, onClick = onToggle)
-                    .semantics { stateDescription = expandState }
-                    .heightIn(min = 64.dp).padding(horizontal = 14.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Surface(
-                    shape = MaterialTheme.shapes.small,
-                    color = if (expanded) colors.primaryContainer else colors.secondaryContainer,
-                    contentColor = if (expanded) colors.onPrimaryContainer else colors.onSecondaryContainer,
-                ) {
-                    Box(Modifier.size(36.dp), contentAlignment = Alignment.Center) {
-                        Icon(icon, null, Modifier.size(20.dp))
-                    }
-                }
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                    Text(stringResource(title), style = MaterialTheme.typography.titleSmall)
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+            MochiListRow(
+                title = stringResource(title),
+                status = {
+                    MochiListStatusChip(
+                        text = stringResource(status),
                         modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                        icon = statusIcon?.let { image ->
+                            { tint -> Icon(image, null, Modifier.size(14.dp), tint = tint) }
+                        },
+                        containerColor = statusColor.copy(alpha = 0.12f),
+                        contentColor = statusColor,
+                    )
+                },
+                leading = {
+                    MochiListIconTile(
+                        containerColor = colors.primary.copy(alpha = if (expanded) 0.16f else 0.08f),
+                        contentColor = colors.primary,
+                        size = 34.dp,
+                        cornerRadius = 10.dp,
                     ) {
-                        statusIcon?.let { Icon(it, null, Modifier.size(14.dp), tint = statusColor) }
-                        Text(stringResource(status), style = MaterialTheme.typography.bodySmall, color = statusColor)
+                        Icon(icon, null, Modifier.size(19.dp), tint = colors.primary)
                     }
-                }
-                Icon(
-                    if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
-                    null,
-                    Modifier.size(20.dp),
-                    tint = colors.onSurfaceVariant,
-                )
-            }
+                },
+                leadingStyle = MochiListLeadingStyle.Tile,
+                leadingSize = 34.dp,
+                trailing = {
+                    Icon(
+                        if (expanded) Icons.Outlined.KeyboardArrowUp else Icons.Outlined.KeyboardArrowDown,
+                        null,
+                        Modifier.size(20.dp),
+                        tint = colors.onSurfaceVariant,
+                    )
+                },
+                onClick = onToggle,
+                modifier = Modifier.semantics { stateDescription = expandState },
+            )
             AnimatedVisibility(visible = expanded, enter = SleuthMotion.expand(), exit = SleuthMotion.collapse()) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().padding(start = 14.dp, end = 14.dp, bottom = 12.dp),
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 14.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    HorizontalDivider(color = colors.outlineVariant)
+                    MochiHorizontalDivider(thickness = 0.5.dp, color = colors.outlineVariant)
                     content()
                 }
             }

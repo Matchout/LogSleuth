@@ -2,72 +2,54 @@ package io.github.shiaho777.logsleuth.app.ui.theme
 
 import androidx.compose.animation.ContentTransform
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.FastOutLinearInEasing
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
-import androidx.compose.animation.core.VisibilityThreshold
-import androidx.compose.animation.core.Spring
+import androidx.compose.material3.MotionScheme
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.material3.MotionScheme
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawBehind
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
-import androidx.compose.ui.unit.LayoutDirection
+import ui.feice.mochi.anim.MochiMotions
 
-internal object SleuthMotion : MotionScheme {
+internal object SleuthMotion : MotionScheme by MotionScheme.expressive() {
+    override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> =
+        spring(dampingRatio = 0.86f, stiffness = MochiMotions.stiffnessFor(0.34f))
+
+    override fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> =
+        tween(durationMillis = 150, easing = FastOutSlowInEasing)
+
+    override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> =
+        tween(durationMillis = 120, easing = FastOutLinearInEasing)
+
     fun <T> spatial(visibilityThreshold: T? = null): FiniteAnimationSpec<T> =
-        spring(stiffness = Spring.StiffnessMediumLow, visibilityThreshold = visibilityThreshold)
-
-    override fun <T> defaultSpatialSpec(): FiniteAnimationSpec<T> = spatial()
-    override fun <T> fastSpatialSpec(): FiniteAnimationSpec<T> = spring(stiffness = Spring.StiffnessMedium)
-    override fun <T> slowSpatialSpec(): FiniteAnimationSpec<T> = spring(stiffness = Spring.StiffnessLow)
-    override fun <T> defaultEffectsSpec(): FiniteAnimationSpec<T> = fastSpatialSpec()
-    override fun <T> fastEffectsSpec(): FiniteAnimationSpec<T> = spring(stiffness = Spring.StiffnessMedium * 1.5f)
-    override fun <T> slowEffectsSpec(): FiniteAnimationSpec<T> = defaultSpatialSpec()
+        spring(dampingRatio = 0.86f, stiffness = MochiMotions.stiffnessFor(0.34f))
 
     fun enter(offset: Int) = fadeIn(defaultEffectsSpec()) +
-        slideInHorizontally(spatial(IntOffset.VisibilityThreshold)) { offset }
+        slideInHorizontally(mochiSpring<IntOffset>(0.42f, 1f)) { offset }
 
-    fun exit(offset: Int) = fadeOut(defaultEffectsSpec()) +
-        slideOutHorizontally(spatial(IntOffset.VisibilityThreshold)) { -offset }
+    fun exit(offset: Int) = fadeOut(fastEffectsSpec()) +
+        slideOutHorizontally(mochiSpring<IntOffset>(0.34f, 1f)) { -offset }
 
     fun swap(offset: Int) = ContentTransform(
         targetContentEnter = enter(offset),
         initialContentExit = exit(offset),
-        sizeTransform = SizeTransform { _, _ -> spatial(IntSize.VisibilityThreshold) },
+        sizeTransform = SizeTransform { _, _ -> mochiSpring<IntSize>(0.28f, 1f) },
     )
 
     fun expand(from: Alignment.Vertical = Alignment.Top) =
-        expandVertically(spatial(IntSize.VisibilityThreshold), expandFrom = from) + fadeIn(defaultEffectsSpec())
+        expandVertically(mochiSpring<IntSize>(0.28f, 1f), expandFrom = from) + fadeIn(defaultEffectsSpec())
 
     fun collapse(towards: Alignment.Vertical = Alignment.Top) =
-        shrinkVertically(spatial(IntSize.VisibilityThreshold), shrinkTowards = towards) + fadeOut(defaultEffectsSpec())
-}
+        shrinkVertically(mochiSpring<IntSize>(0.28f, 1f), shrinkTowards = towards) + fadeOut(fastEffectsSpec())
 
-internal fun Modifier.selectionPlate(
-    count: Int,
-    position: () -> Float,
-    color: Color,
-    radius: Dp,
-): Modifier = drawBehind {
-    val tabWidth = size.width / count
-    val logicalIndex = position().coerceIn(0f, (count - 1).toFloat())
-    val visualIndex = if (layoutDirection == LayoutDirection.Rtl) count - 1 - logicalIndex else logicalIndex
-    drawRoundRect(
-        color = color,
-        topLeft = Offset(tabWidth * visualIndex, 0f),
-        size = Size(tabWidth, size.height),
-        cornerRadius = CornerRadius(radius.toPx()),
-    )
+    private fun <T> mochiSpring(response: Float, damping: Float): FiniteAnimationSpec<T> =
+        spring(dampingRatio = damping, stiffness = MochiMotions.stiffnessFor(response))
 }

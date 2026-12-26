@@ -1,7 +1,9 @@
 package io.github.shiaho777.logsleuth.app.ui.components
 
+import ui.feice.mochi.list.MochiListSectionHeader
 import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -10,35 +12,36 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.shiaho777.logsleuth.app.R
-import io.github.shiaho777.logsleuth.app.ui.theme.InstrumentPanel
+import ui.feice.mochi.basic.MochiIntField
+import ui.feice.mochi.basic.MochiSwitch
+import ui.feice.mochi.basic.MochiTextField
+import ui.feice.mochi.list.MochiListCard
 
 @Composable
 internal fun RuleSection(@StringRes title: Int, content: @Composable () -> Unit) {
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(
-            stringResource(title),
-            modifier = Modifier.padding(start = 4.dp).semantics { heading() },
-            style = MaterialTheme.typography.labelLarge,
-            color = MaterialTheme.colorScheme.primary,
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        MochiListSectionHeader(
+            text = stringResource(title),
+            modifier = Modifier.semantics { heading() },
         )
-        InstrumentPanel(Modifier.fillMaxWidth()) {
+        MochiListCard(showDividers = false) {
             Column(
-                modifier = Modifier.fillMaxWidth().padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 content()
             }
@@ -56,7 +59,9 @@ internal fun RuleToggle(@StringRes label: Int, checked: Boolean, onChange: (Bool
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(stringResource(label), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        Switch(checked = checked, onCheckedChange = null)
+        Box(Modifier.clearAndSetSemantics {}) {
+            MochiSwitch(checked = checked, onCheckedChange = null)
+        }
     }
 }
 
@@ -69,16 +74,41 @@ internal fun RuleField(
     invalid: Boolean = false,
     @StringRes support: Int? = null,
     keyboardType: KeyboardType = KeyboardType.Text,
+    clearButton: Boolean = true,
 ) {
-    val supporting = if (invalid) R.string.filter_regex_invalid else support
-    OutlinedTextField(
+    val text = stringResource(label)
+    val errorText = if (invalid) stringResource(R.string.filter_regex_invalid) else null
+    MochiTextField(
         value = value,
         onValueChange = onChange,
-        singleLine = true,
-        isError = invalid,
+        placeholder = text,
+        error = errorText,
+        supportingText = if (!invalid && support != null) stringResource(support) else null,
+        clearButton = clearButton,
         keyboardOptions = KeyboardOptions(imeAction = ImeAction.Done, keyboardType = keyboardType),
-        label = { Text(stringResource(label)) },
-        supportingText = supporting?.let { { Text(stringResource(it)) } },
-        modifier = modifier.fillMaxWidth(),
+        textStyle = MaterialTheme.typography.bodyMedium,
+        colors = sleuthFieldColors(),
+        modifier = modifier.fillMaxWidth().semantics { contentDescription = text },
+    )
+}
+
+@Composable
+internal fun RuleIntField(
+    value: Int,
+    @StringRes label: Int,
+    onChange: (Int) -> Unit,
+    modifier: Modifier = Modifier,
+    range: IntRange = 0..99999,
+    @StringRes support: Int? = null,
+) {
+    val text = stringResource(label)
+    MochiIntField(
+        value = value,
+        onValueChange = onChange,
+        valueRange = range,
+        placeholder = text,
+        supportingText = support?.let { stringResource(it) },
+        modifier = modifier.fillMaxWidth().semantics { contentDescription = text },
+        colors = sleuthFieldColors(),
     )
 }

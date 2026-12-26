@@ -10,7 +10,6 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
@@ -34,12 +33,8 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -69,6 +64,11 @@ import io.github.shiaho777.logsleuth.app.ui.navigation.Routes
 import io.github.shiaho777.logsleuth.app.ui.theme.SleuthMotion
 import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
+import ui.feice.mochi.basic.MochiProgressBar
+import ui.feice.mochi.basic.MochiSurface
+import ui.feice.mochi.shape.MochiRoundedRectangle
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthPrimaryButton
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthTextButton
 
 /**
  * One tour beat.
@@ -309,17 +309,15 @@ private fun TourCard(
     onNext: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Surface(
-        shape = MaterialTheme.shapes.large,
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        shadowElevation = 4.dp,
+    MochiSurface(
+        shape = MochiRoundedRectangle(28.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
         modifier = modifier,
     ) {
         Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 18.dp, vertical = 14.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                LinearProgressIndicator(
-                    progress = { (index + 1f) / count },
+                MochiProgressBar(
+                    progress = (index + 1f) / count,
                     modifier = Modifier.weight(1f),
                 )
                 Spacer(Modifier.width(12.dp))
@@ -356,12 +354,12 @@ private fun TourCard(
             Spacer(Modifier.height(12.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                 if (!isLast) {
-                    TextButton(onClick = onSkip) {
+                    SleuthTextButton(onClick = onSkip) {
                         Text(stringResource(R.string.tour_skip))
                     }
                     Spacer(Modifier.width(4.dp))
                 }
-                Button(onClick = onNext) {
+                SleuthPrimaryButton(onClick = onNext) {
                     Text(
                         stringResource(
                             if (isLast) R.string.tour_done else R.string.tour_next,

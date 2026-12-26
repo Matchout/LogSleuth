@@ -1,5 +1,12 @@
 package io.github.shiaho777.logsleuth.app.ui.settings
 
+import ui.feice.mochi.shape.MochiRoundedRectangle
+import ui.feice.mochi.basic.MochiLogView
+import ui.feice.mochi.basic.MochiLogViewDefaults
+import ui.feice.mochi.basic.MochiSurface
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import io.github.shiaho777.logsleuth.app.ui.components.sleuthChipColors
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -8,37 +15,33 @@ import android.provider.Settings as AndroidSettings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.annotation.StringRes
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.ErrorOutline
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.LinkOff
 import androidx.compose.material.icons.outlined.NotificationsOff
 import androidx.compose.material.icons.outlined.Tune
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -53,6 +56,15 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.shiaho777.logsleuth.app.R
+import io.github.shiaho777.logsleuth.app.ui.components.LocalAppIconCache
+import ui.feice.mochi.basic.MochiChip
+import ui.feice.mochi.basic.MochiChipGroup
+import ui.feice.mochi.basic.MochiTipPopover
+import ui.feice.mochi.list.MochiListDefaults
+import ui.feice.mochi.list.MochiListIconTile
+import ui.feice.mochi.list.MochiListLeadingStyle
+import ui.feice.mochi.list.MochiListRow
+import kotlinx.collections.immutable.persistentListOf
 import io.github.shiaho777.logsleuth.app.core.logcat.AccessPolicy
 import io.github.shiaho777.logsleuth.app.core.logcat.DateTimePatterns
 import io.github.shiaho777.logsleuth.app.core.logcat.LogLevel
@@ -62,6 +74,10 @@ import io.github.shiaho777.logsleuth.app.core.logcat.formatVisible
 import io.github.shiaho777.logsleuth.app.core.root.RootStatus
 import io.github.shiaho777.logsleuth.app.data.prefs.Settings
 import kotlin.math.roundToInt
+import ui.feice.mochi.basic.MochiTextField
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthTextButton
+import ui.feice.mochi.basic.MochiCheckbox
+import io.github.shiaho777.logsleuth.app.ui.components.sleuthFieldColors
 
 private val accessModes = listOf(
     AccessPolicy.AUTO to R.string.access_mode_auto,
@@ -152,9 +168,11 @@ internal fun StreamSettings(settings: Settings, viewModel: SettingsViewModel) {
     }
     SettingsGroup(R.string.settings_columns) {
         SettingsPanel {
-            FlowRow(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+            MochiChipGroup(
+                modifier = Modifier.fillMaxWidth(),
+                wrap = true,
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                spacing = 8.dp,
             ) {
                 LogColumnChip(R.string.settings_col_date, settings.showLogDate, viewModel::setShowLogDate)
                 LogColumnChip(R.string.settings_col_time, settings.showLogTime, viewModel::setShowLogTime)
@@ -174,21 +192,29 @@ internal fun StreamSettings(settings: Settings, viewModel: SettingsViewModel) {
                 choices = timeFormats,
                 onSelect = { viewModel.setLogTimeFormat(it) },
             )
-            SettingsDivider()
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 10.dp, end = 16.dp, bottom = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                TimestampPatternField(
-                    settings.datePattern,
-                    R.string.settings_date_pattern,
-                    viewModel::setDatePattern,
-                )
-                TimestampPatternField(
-                    settings.timePattern,
-                    R.string.settings_time_pattern,
-                    viewModel::setTimePattern,
-                )
+            val showDatePattern = settings.showLogDate
+            val showTimePattern = settings.showLogTime && settings.logTimeFormat == "time"
+            if (showDatePattern || showTimePattern) {
+                SettingsDivider()
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 16.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    if (showDatePattern) {
+                        TimestampPatternField(
+                            settings.datePattern,
+                            R.string.settings_date_pattern,
+                            viewModel::setDatePattern,
+                        )
+                    }
+                    if (showTimePattern) {
+                        TimestampPatternField(
+                            settings.timePattern,
+                            R.string.settings_time_pattern,
+                            viewModel::setTimePattern,
+                        )
+                    }
+                }
             }
         }
     }
@@ -252,9 +278,9 @@ private fun LogAppearancePreview(settings: Settings) {
             appLabel = appName,
         )
     }
-    Surface(
+    MochiSurface(
         modifier = Modifier.fillMaxWidth().padding(start = 12.dp, top = 12.dp, end = 12.dp),
-        shape = MaterialTheme.shapes.medium,
+        shape = MochiRoundedRectangle(18.dp),
         color = MaterialTheme.colorScheme.surfaceContainerHigh,
     ) {
         Column(
@@ -266,11 +292,21 @@ private fun LogAppearancePreview(settings: Settings) {
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            Text(
-                preview,
-                fontFamily = FontFamily.Monospace,
-                fontSize = (12 * settings.logTextScale).sp,
-                lineHeight = (17 * settings.logTextScale).sp,
+            MochiLogView(
+                lines = remember(preview) { persistentListOf(preview) },
+                followTail = false,
+                textStyle = MaterialTheme.typography.bodySmall.copy(
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = (12 * settings.logTextScale).sp,
+                    lineHeight = (17 * settings.logTextScale).sp,
+                ),
+                colors = MochiLogViewDefaults.colors(
+                    container = Color.Transparent,
+                    content = MaterialTheme.colorScheme.onSurface,
+                ),
+                shape = MochiRoundedRectangle(12.dp),
+                contentPadding = PaddingValues(0.dp),
+                modifier = Modifier.fillMaxWidth(),
             )
         }
     }
@@ -279,28 +315,64 @@ private fun LogAppearancePreview(settings: Settings) {
 @Composable
 private fun TimestampPatternField(pattern: String, @StringRes label: Int, onChange: (String) -> Unit) {
     val invalid = remember(pattern) { pattern.isNotBlank() && !DateTimePatterns.isValid(pattern) }
-    OutlinedTextField(
-        value = pattern,
-        onValueChange = onChange,
-        modifier = Modifier.fillMaxWidth(),
-        singleLine = true,
-        isError = invalid,
-        label = { Text(stringResource(label)) },
-        supportingText = if (invalid) {
-            { Text(stringResource(R.string.settings_invalid_pattern)) }
-        } else {
-            null
-        },
-    )
+    val labelText = stringResource(label)
+    val helpTitle = stringResource(R.string.settings_pattern_help_title)
+    var helpVisible by remember { mutableStateOf(false) }
+    Column(modifier = Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Text(
+                labelText,
+                modifier = Modifier.weight(1f),
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            MochiTipPopover(
+                title = helpTitle,
+                visible = helpVisible,
+                onVisibleChange = { helpVisible = it },
+                message = stringResource(R.string.settings_pattern_help_text),
+                icon = {
+                    Icon(
+                        Icons.Outlined.Info,
+                        contentDescription = null,
+                        modifier = Modifier.size(24.dp),
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                },
+                size = 32.dp,
+            ) {
+                Icon(
+                    Icons.Outlined.Info,
+                    contentDescription = helpTitle,
+                    modifier = Modifier.size(18.dp),
+                    tint = MaterialTheme.colorScheme.primary,
+                )
+            }
+        }
+        MochiTextField(
+            value = pattern,
+            onValueChange = onChange,
+            placeholder = labelText,
+            error = if (invalid) stringResource(R.string.settings_invalid_pattern) else null,
+            textStyle = MaterialTheme.typography.bodyMedium,
+            modifier = Modifier.fillMaxWidth().semantics { contentDescription = labelText },
+            colors = sleuthFieldColors(),
+        )
+    }
 }
 
 @Composable
 private fun LogColumnChip(label: Int, checked: Boolean, onCheckedChange: (Boolean) -> Unit) {
-    FilterChip(
+    MochiChip(
+        label = stringResource(label),
         selected = checked,
         onClick = { onCheckedChange(!checked) },
-        label = { Text(stringResource(label)) },
-        leadingIcon = { Icon(Icons.Outlined.Check, null, Modifier.size(16.dp).alpha(if (checked) 1f else 0f)) },
+        showCheck = true,
+        colors = sleuthChipColors(),
     )
 }
 
@@ -385,6 +457,7 @@ internal fun CrashSettings(settings: Settings, viewModel: SettingsViewModel) {
         )
     }
     val crashNotifications = settings.crashNotifications && notificationsAllowed
+    val iconCache = LocalAppIconCache.current
 
     SettingsGroup(R.string.settings_group_crash_alerts) {
         SettingsPanel {
@@ -486,31 +559,52 @@ internal fun CrashSettings(settings: Settings, viewModel: SettingsViewModel) {
     SettingsGroup(R.string.settings_crash_blacklist) {
         SettingsPanel {
             if (settings.crashBlacklist.isEmpty()) {
-                Text(
-                    stringResource(R.string.settings_crash_blacklist_empty),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(16.dp),
+                MochiListRow(
+                    title = stringResource(R.string.settings_crash_blacklist_empty),
+                    colors = MochiListDefaults.colors(
+                        content = MaterialTheme.colorScheme.onSurfaceVariant,
+                    ),
                 )
             } else {
                 Text(
                     stringResource(R.string.settings_crash_blacklist_desc),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp),
+                    modifier = Modifier.padding(start = 16.dp, top = 12.dp, end = 16.dp, bottom = 4.dp),
                 )
                 settings.crashBlacklist.sorted().forEachIndexed { index, packageName ->
                     if (index > 0) SettingsDivider()
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(packageName, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                        TextButton(onClick = { viewModel.unignorePackage(packageName) }) {
-                            Text(stringResource(R.string.crash_unignore))
-                        }
-                    }
+                    val icon = iconCache?.iconForPackage(packageName)
+                    MochiListRow(
+                        title = packageName,
+                        leading = {
+                            MochiListIconTile(
+                                containerColor = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                                contentColor = MaterialTheme.colorScheme.primary,
+                                size = MochiListDefaults.LeadingSize,
+                            ) {
+                                if (icon != null) {
+                                    Image(
+                                        bitmap = icon,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(MochiListDefaults.LeadingSize)
+                                            .clip(MochiRoundedRectangle(MochiListDefaults.LeadingCorner)),
+                                    )
+                                } else {
+                                    Text(
+                                        packageName.firstOrNull()?.uppercase() ?: "?",
+                                        style = MaterialTheme.typography.labelMedium,
+                                    )
+                                }
+                            }
+                        },
+                        leadingStyle = MochiListLeadingStyle.Tile,
+                        trailing = {
+                            SleuthTextButton(onClick = { viewModel.unignorePackage(packageName) }) {
+                                Text(stringResource(R.string.crash_unignore))
+                            }
+                        },
+                    )
                 }
             }
         }
@@ -541,21 +635,26 @@ private fun CrashPolicyRow(
 ) {
     val saveDescription = stringResource(saveLabel)
     val notifyDescription = stringResource(notifyLabel)
-    Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(stringResource(label), modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-        Checkbox(
-            checked = save,
-            onCheckedChange = onSave,
-            modifier = Modifier.width(68.dp).semantics { contentDescription = saveDescription },
-        )
-        Checkbox(
-            checked = notify,
-            onCheckedChange = onNotify,
-            enabled = notifyEnabled,
-            modifier = Modifier.width(68.dp).semantics { contentDescription = notifyDescription },
-        )
-    }
+    MochiListRow(
+        title = stringResource(label),
+        trailing = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(Modifier.width(68.dp), contentAlignment = Alignment.Center) {
+                    MochiCheckbox(
+                        checked = save,
+                        onCheckedChange = onSave,
+                        modifier = Modifier.semantics { contentDescription = saveDescription },
+                    )
+                }
+                Box(Modifier.width(68.dp), contentAlignment = Alignment.Center) {
+                    MochiCheckbox(
+                        checked = notify,
+                        onCheckedChange = onNotify,
+                        enabled = notifyEnabled,
+                        modifier = Modifier.semantics { contentDescription = notifyDescription },
+                    )
+                }
+            }
+        },
+    )
 }

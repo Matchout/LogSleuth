@@ -1,9 +1,9 @@
 package io.github.shiaho777.logsleuth.app.ui.settings
 
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -13,19 +13,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Download
-import androidx.compose.material.icons.filled.KeyboardArrowDown
-import androidx.compose.material.icons.filled.KeyboardArrowUp
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilledTonalButton
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,6 +33,17 @@ import io.github.shiaho777.logsleuth.app.core.update.DlStatus
 import io.github.shiaho777.logsleuth.app.core.update.ReleaseInfo
 import io.github.shiaho777.logsleuth.app.core.update.UpdateUiState
 import java.util.Locale
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthIconButton
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthPrimaryButton
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthTextButton
+import io.github.shiaho777.logsleuth.app.ui.components.SleuthTonalButton
+import ui.feice.mochi.basic.MochiButtonStyle
+import ui.feice.mochi.basic.MochiHorizontalDivider
+import ui.feice.mochi.basic.MochiIconButton
+import ui.feice.mochi.basic.MochiMorphIndicator
+import ui.feice.mochi.basic.MochiTaskProgressCard
+import ui.feice.mochi.list.MochiListDisclosure
+import ui.feice.mochi.list.MochiListRow
 
 @Composable
 internal fun UpdateCard(
@@ -54,47 +57,48 @@ internal fun UpdateCard(
     onOpenRelease: (ReleaseInfo) -> Unit,
 ) {
     SettingsPanel {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            CheckButton(state.checking, onCheck)
+        Column(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                CheckButton(state.checking, onCheck)
 
-            state.checkError?.let { err ->
-                Text(
-                    stringResource(R.string.update_failed, err),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
-            if (!state.checking && state.checkError == null && state.latest != null) {
-                if (state.updateAvailable) {
-                    UpdateAvailableBody(
-                        state.latest!!, state, onDownload,
+                state.checkError?.let { err ->
+                    Text(
+                        stringResource(R.string.update_failed, err),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
                     )
-                } else {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            Icons.Filled.CheckCircle, null,
-                            modifier = Modifier.size(16.dp),
-                            tint = MaterialTheme.colorScheme.primary,
+                }
+                if (!state.checking && state.checkError == null && state.latest != null) {
+                    if (state.updateAvailable) {
+                        UpdateAvailableBody(
+                            state.latest!!, state, onDownload,
                         )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            stringResource(R.string.update_up_to_date),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
+                    } else {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(
+                                Icons.Filled.CheckCircle, null,
+                                modifier = Modifier.size(16.dp),
+                                tint = MaterialTheme.colorScheme.primary,
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                stringResource(R.string.update_up_to_date),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                     }
+                }
+
+                // One shared download block — covers update downloads, history-row
+                // downloads, and transfers restored after a restart.
+                state.dlRelease?.takeIf { state.dlStatus != DlStatus.NONE }?.let { r ->
+                    DownloadBlock(r, state, onPause, onResume, onCancel, onInstall)
                 }
             }
 
-            // One shared download block — covers update downloads, history-row
-            // downloads, and transfers restored after a restart.
-            state.dlRelease?.takeIf { state.dlStatus != DlStatus.NONE }?.let { r ->
-                DownloadBlock(r, state, onPause, onResume, onCancel, onInstall)
-            }
-
-            // ---- version history disclosure ----
             if (state.releases.isNotEmpty()) {
-                HorizontalDivider()
+                MochiHorizontalDivider()
                 VersionHistory(state.releases, state.dlRelease?.tag, onDownload, onOpenRelease)
             }
         }
@@ -103,9 +107,9 @@ internal fun UpdateCard(
 
 @Composable
 private fun CheckButton(checking: Boolean, onCheck: () -> Unit) {
-    FilledTonalButton(onClick = onCheck, enabled = !checking) {
+    SleuthTonalButton(onClick = onCheck, enabled = !checking) {
         if (checking) {
-            CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp)
+            MochiMorphIndicator(size = 24.dp)
             Spacer(Modifier.width(8.dp))
         }
         Text(stringResource(if (checking) R.string.update_checking else R.string.update_check))
@@ -154,7 +158,7 @@ private fun UpdateAvailableBody(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            else -> Button(onClick = { onDownload(release) }, Modifier.fillMaxWidth()) {
+            else -> SleuthPrimaryButton(onClick = { onDownload(release) }, Modifier.fillMaxWidth()) {
                 Icon(Icons.Filled.Download, null, Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
                 Text(stringResource(R.string.update_download))
@@ -163,7 +167,7 @@ private fun UpdateAvailableBody(
     }
 }
 
-/** Progress bar + speed + pause/resume/cancel/install controls. */
+/** Progress card + pause/resume/cancel/install controls. */
 @Composable
 private fun DownloadBlock(
     release: ReleaseInfo,
@@ -174,26 +178,55 @@ private fun DownloadBlock(
     onInstall: () -> Unit,
 ) {
     val progress = if (state.dlTotalBytes > 0) {
-        state.dlDoneBytes.toFloat() / state.dlTotalBytes
-    } else 0f
+        (state.dlDoneBytes.toFloat() / state.dlTotalBytes).coerceIn(0f, 1f)
+    } else {
+        null
+    }
+    val detail = if (state.dlStatus == DlStatus.RUNNING) {
+        "${formatBytes(state.dlBps)}/s"
+    } else {
+        statusLabel(state.dlStatus)
+    }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        LinearProgressIndicator(
-            progress = { progress },
-            modifier = Modifier.fillMaxWidth(),
-        )
-        Text(
-            stringResource(
+        MochiTaskProgressCard(
+            title = release.apkName ?: release.tag,
+            progress = progress,
+            status = stringResource(
                 R.string.update_progress,
                 formatBytes(state.dlDoneBytes),
                 formatBytes(state.dlTotalBytes),
-                if (state.dlStatus == DlStatus.RUNNING) {
-                    "${formatBytes(state.dlBps)}/s"
-                } else {
-                    statusLabel(state.dlStatus)
-                },
+                detail,
             ),
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            action = {
+                when (state.dlStatus) {
+                    DlStatus.RUNNING -> MochiIconButton(
+                        onClick = onPause,
+                        style = MochiButtonStyle.Text,
+                    ) {
+                        Icon(
+                            Icons.Filled.Pause,
+                            contentDescription = stringResource(R.string.update_pause),
+                        )
+                    }
+                    DlStatus.PAUSED, DlStatus.FAILED -> MochiIconButton(
+                        onClick = onResume,
+                        style = MochiButtonStyle.Text,
+                    ) {
+                        Icon(
+                            Icons.Filled.PlayArrow,
+                            contentDescription = stringResource(R.string.update_resume),
+                        )
+                    }
+                    DlStatus.DONE -> SleuthPrimaryButton(
+                        onClick = onInstall,
+                        minHeight = 36.dp,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                    ) {
+                        Text(stringResource(R.string.update_install, release.tag), maxLines = 1)
+                    }
+                    DlStatus.NONE -> Unit
+                }
+            },
         )
         state.dlError?.let {
             Text(
@@ -202,31 +235,11 @@ private fun DownloadBlock(
                 color = MaterialTheme.colorScheme.error,
             )
         }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            when (state.dlStatus) {
-                DlStatus.RUNNING -> {
-                    OutlinedButton(onClick = onPause) {
-                        Text(stringResource(R.string.update_pause))
-                    }
-                }
-                DlStatus.PAUSED, DlStatus.FAILED -> {
-                    OutlinedButton(onClick = onResume) {
-                        Text(stringResource(R.string.update_resume))
-                    }
-                }
-                DlStatus.DONE -> {
-                    Button(onClick = onInstall) {
-                        Text(stringResource(R.string.update_install, release.tag))
-                    }
-                }
-                DlStatus.NONE -> {}
-            }
-            TextButton(onClick = onCancel) {
-                Text(
-                    stringResource(R.string.update_cancel),
-                    color = MaterialTheme.colorScheme.error,
-                )
-            }
+        SleuthTextButton(onClick = onCancel) {
+            Text(
+                stringResource(R.string.update_cancel),
+                color = MaterialTheme.colorScheme.error,
+            )
         }
     }
 }
@@ -239,69 +252,35 @@ private fun VersionHistory(
     onOpenRelease: (ReleaseInfo) -> Unit,
 ) {
     var open by remember { mutableStateOf(false) }
-    // Header + disclosure live in one Column so they count as a single child
-    // of the card's spacedBy parent — otherwise the parent's 10dp gap lands
-    // between header and content and snaps shut at the end of the collapse.
-    Column {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .clickable { open = !open }
-                .padding(vertical = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                stringResource(R.string.update_history),
-                style = MaterialTheme.typography.titleSmall,
-                modifier = Modifier.weight(1f),
-            )
-            Icon(
-                if (open) Icons.Filled.KeyboardArrowUp else Icons.Filled.KeyboardArrowDown,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        AnimatedVisibility(open) {
-            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                releases.forEach { r ->
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .clickable { onOpenRelease(r) }
-                        .padding(vertical = 6.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Column(Modifier.weight(1f)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(r.tag, style = MaterialTheme.typography.bodyLarge)
-                            if (r.publishedAt.isNotBlank()) {
-                                Spacer(Modifier.width(8.dp))
-                                Text(
-                                    r.publishedAt,
-                                    style = MaterialTheme.typography.bodySmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            }
-                        }
-                        if (r.apkName != null) {
-                            Text(
-                                "${r.apkName} · ${formatBytes(r.apkSize)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                    if (r.apkUrl != null && r.tag != downloadingTag) {
-                        IconButton(onClick = { onDownload(r) }) {
+    MochiListDisclosure(
+        title = stringResource(R.string.update_history),
+        expanded = open,
+        onExpandedChange = { open = it },
+    ) {
+        releases.forEachIndexed { index, r ->
+            if (index > 0) SettingsDivider()
+            val subtitle = listOfNotNull(
+                r.publishedAt.takeIf { it.isNotBlank() },
+                r.apkName?.let { "$it · ${formatBytes(r.apkSize)}" },
+            ).joinToString(" · ").ifBlank { null }
+            MochiListRow(
+                title = r.tag,
+                subtitle = subtitle,
+                onClick = { onOpenRelease(r) },
+                trailing = if (r.apkUrl != null && r.tag != downloadingTag) {
+                    {
+                        SleuthIconButton(onClick = { onDownload(r) }) {
                             Icon(
-                                Icons.Filled.Download, null,
+                                Icons.Filled.Download,
+                                contentDescription = stringResource(R.string.update_download),
                                 tint = MaterialTheme.colorScheme.primary,
                             )
                         }
                     }
-                }
-                }
-            }
+                } else {
+                    null
+                },
+            )
         }
     }
 }
