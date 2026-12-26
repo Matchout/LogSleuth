@@ -1,5 +1,14 @@
 package io.github.shiaho777.logsleuth.app.mcp
 
+import androidx.compose.foundation.layout.Row
+import androidx.compose.material3.Switch
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.Alignment
+import androidx.lifecycle.viewModelScope
+import java.io.IOException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -49,8 +58,37 @@ import ui.feice.mochi.shape.MochiRoundedRectangle
 internal class McpViewModel @Inject constructor(
     @ApplicationContext private val context: Context,
     private val status: McpStatus,
+    private val address: McpAddress,
 ) : ViewModel() {
     val state = status.state
+    val fixed = address.fixed
+    var busy by mutableStateOf(false)
+        private set
+    var addressMessage by mutableStateOf<Int?>(null)
+        private set
+
+    init { updateAddress(null) }
+
+    fun updateAddress(enabled: Boolean?) {
+        if (busy) return
+        busy = true
+        addressMessage = null
+        viewModelScope.launch {
+            try {
+                withContext(Dispatchers.IO) {
+                    if (enabled == null) address.load() else address.rotate(enabled)
+                }
+                if (enabled != null) addressMessage = R.string.mcp_changed
+            } catch (_: IOException) {
+                addressMessage = R.string.mcp_address_error
+            } catch (_: IllegalArgumentException) {
+                addressMessage = R.string.mcp_address_error
+            } finally {
+                busy = false
+            }
+        }
+    }
+
     fun start() {
         try {
             ContextCompat.startForegroundService(context, intent(McpService.ACTION_START))
@@ -71,6 +109,8 @@ internal class McpViewModel @Inject constructor(
 @Composable
 internal fun McpScreen(onBack: () -> Unit, viewModel: McpViewModel = hiltViewModel()) {
     val state by viewModel.state.collectAsStateWithLifecycle()
+    val fixed by viewModel.fixed.collectAsStateWithLifecycle()
+    val editable = !viewModel.busy && !state.starting
     val endpoint = state.endpoint
     val context = LocalContext.current
     val title = stringResource(R.string.mcp_title)
@@ -113,10 +153,25 @@ internal fun McpScreen(onBack: () -> Unit, viewModel: McpViewModel = hiltViewMod
                         )
                     }
                     Text(
-                        stringResource(R.string.mcp_description),
+                        stringResource(if (fixed == true) R.string.mcp_fixed_description else R.string.mcp_description),
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(stringResource(R.string.mcp_fixed), modifier = Modifier.weight(1f))
+                        Switch(
+                            checked = fixed == true,
+                            enabled = editable && fixed != null,
+                            onCheckedChange = { viewModel.updateAddress(it) },
+                        )
+                    }
+                    if (fixed == true || endpoint != null || (fixed == null && !viewModel.busy)) {
+                        SleuthOutlinedButton(
+                            enabled = editable,
+                            onClick = { viewModel.updateAddress(fixed == true) },
+                        ) { Text(stringResource(R.string.mcp_reset)) }
+                    }
+                    viewModel.addressMessage?.let { Text(stringResource(it)) }
                     if (endpoint != null) {
                         MochiSurface(
                             shape = MochiRoundedRectangle(14.dp),
@@ -132,6 +187,7 @@ internal fun McpScreen(onBack: () -> Unit, viewModel: McpViewModel = hiltViewMod
                         MochiButtonGroup(modifier = Modifier.fillMaxWidth(), spacing = 10.dp) {
                             SleuthPrimaryButton(
                                 modifier = Modifier.weight(1f),
+                                enabled = editable,
                                 onClick = {
                                     val clip = ClipData.newPlainText(title, endpoint)
                                     clip.description.extras = PersistableBundle().apply {
@@ -148,7 +204,7 @@ internal fun McpScreen(onBack: () -> Unit, viewModel: McpViewModel = hiltViewMod
                     } else {
                         SleuthPrimaryButton(
                             onClick = viewModel::start,
-                            enabled = !state.starting,
+                            enabled = editable,
                             modifier = Modifier.padding(horizontal = 4.dp),
                         ) {
                             Text(stringResource(R.string.mcp_start))

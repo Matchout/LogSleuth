@@ -7,7 +7,6 @@ import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketException
-import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -38,6 +37,7 @@ internal class McpStatus @Inject constructor() {
     val state = value.asStateFlow()
 
     fun set(state: McpState) { value.value = state }
+    fun replaceEndpoint(url: String) = value.update { if (it.endpoint == null) it else it.copy(endpoint = url) }
     fun contact(delta: Int) = value.update { it.copy(activeCalls = (it.activeCalls + delta).coerceAtLeast(0)) }
 }
 
@@ -46,15 +46,15 @@ internal class McpListener @Inject constructor(
     private val actions: McpActions,
     private val files: McpFiles,
     private val status: McpStatus,
+    private val address: McpAddress,
 ) {
     private val sockets = ConcurrentHashMap.newKeySet<Socket>()
     private val connections = Semaphore(6)
     private val mutations = Mutex()
-    private val path = "/mcp/${UUID.randomUUID()}"
 
     @Volatile private var listener: ServerSocket? = null
 
-    val endpoint get() = "http://127.0.0.1:$MCP_PORT$path"
+    fun publish() = address.publish()
 
     fun start(): ServerSocket {
         val socket = ServerSocket(MCP_PORT, 6, InetAddress.getByName("127.0.0.1"))
@@ -85,7 +85,12 @@ internal class McpListener @Inject constructor(
                 try {
                     socket.use {
                         it.soTimeout = 5000
-                        serveMcpHttp(it, path, ::dispatch)
+                        val acceptedPath = address.path
+                        serveMcpHttp(it, acceptedPath) { request ->
+                            // Recheck after reading the body, including slow clients spanning a reset.
+                            if (acceptedPath != address.path) throw IOException("MCP address expired")
+                            dispatch(request)
+                        }
                     }
                 } catch (_: IOException) {
                 } finally {

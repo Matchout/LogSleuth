@@ -624,6 +624,11 @@
     <string name="mcp_title">本地 MCP</string>
     <string name="mcp_open">管理本地 MCP</string>
     <string name="mcp_description">启动后，将连接地址粘贴到本机客户端的 Streamable HTTP 配置中。持有该地址的应用可以读取日志和更改 LogSleuth 数据。每次启动都会生成新地址。</string>
+    <string name="mcp_fixed">固定连接地址</string>
+    <string name="mcp_fixed_description">重启后仍可使用同一地址。持有地址的应用可以读取日志和更改数据。切换模式或重置后，旧地址立即失效。</string>
+    <string name="mcp_reset">重置连接地址</string>
+    <string name="mcp_changed">地址已更换，请在服务运行时复制新地址。</string>
+    <string name="mcp_address_error">读写连接地址失败，请检查存储空间后重试。</string>
     <string name="mcp_start">启动本地端口</string>
     <string name="mcp_stop">停止 MCP</string>
     <string name="mcp_off">MCP 已关闭</string>
