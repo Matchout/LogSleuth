@@ -49,6 +49,7 @@ internal class McpLogs @Inject constructor(
     }
 
     suspend fun search(args: JSONObject): JSONObject {
+        val packages = RequestPackages(apps::packageForUid)
         val sessionId = args.optionalId("sessionId")
         val filter = args.optJSONObject("filter").toFilter()
         val raw = args.optBoolean("raw")
@@ -65,7 +66,7 @@ internal class McpLogs @Inject constructor(
             val compiled = compile(filter, endpoint)
             val rows = snap.entries.asReversed().asSequence()
                 .filter { (cursor == null || it.seq < cursor) && compiled.matches(it) }
-                .map { it.seq to row(it.seq, it, it.raw, raw, endpoint) }
+                .map { it.seq to row(packages, it.seq, it, it.raw, raw, endpoint) }
             return page(source, rows, limit).put("latestSequence", snap.maxSeq.toString())
         }
         val session = session(sessionId)
@@ -81,13 +82,14 @@ internal class McpLogs @Inject constructor(
                 val entry = parse(line, session)
                 val searchable = entry ?: LogcatEntry(0, 0, 0, null, LogLevel.V, "", line, line)
                 if (!compiled.matches(searchable)) return@mapNotNull null
-                number to row(number, entry, line, raw, session.remoteEndpoint)
+                number to row(packages, number, entry, line, raw, session.remoteEndpoint)
             }
             page(source, matches, limit)
         }
     }
 
     suspend fun context(args: JSONObject): JSONObject {
+        val packages = RequestPackages(apps::packageForUid)
         val anchor = args.id("anchor")
         val before = args.optInt("before", 10)
         val after = args.optInt("after", 10)
@@ -101,7 +103,7 @@ internal class McpLogs @Inject constructor(
             if (index < 0) refuse("LOG_NOT_RETAINED", "This live log entry is no longer retained.")
             val first = (index - before).coerceAtLeast(0)
             val end = (index + after + 1).coerceAtMost(entries.size)
-            val rows = entries.subList(first, end).map { row(it.seq, it, it.raw, raw, endpoint) }
+            val rows = entries.subList(first, end).map { row(packages, it.seq, it, it.raw, raw, endpoint) }
             return contextPage(sourceId(endpoint), rows, index - first, anchor)
         }
 
@@ -116,7 +118,7 @@ internal class McpLogs @Inject constructor(
                 index.toLong() + 1 < first
             }.take(size).map { (index, line) ->
                 val number = index.toLong() + 1
-                row(number, parse(line, session), line, raw, session.remoteEndpoint)
+                row(packages, number, parse(line, session), line, raw, session.remoteEndpoint)
             }.toList()
             val index = (anchor - first).toInt()
             if (index >= rows.size) refuse("LOG_NOT_FOUND", "This line number is outside the session.")
@@ -194,7 +196,7 @@ internal class McpLogs @Inject constructor(
             ?: refuse("INVALID_CURSOR", "The cursor is invalid.")
     }
 
-    private fun row(id: Long, entry: LogcatEntry?, text: String, raw: Boolean, endpoint: String?): JSONObject {
+    private fun row(packages: RequestPackages, id: Long, entry: LogcatEntry?, text: String, raw: Boolean, endpoint: String?): JSONObject {
         val message = entry?.message ?: text
         val truncated = message.length > 2_048 || (raw && text.length > 2_048)
         return json(
@@ -202,7 +204,7 @@ internal class McpLogs @Inject constructor(
             "tag" to entry?.tag?.take(256), "pid" to entry?.pid, "tid" to entry?.tid, "uid" to entry?.uid,
             "package" to entry?.let {
                 it.remotePackage ?: it.uid?.let { uid ->
-                    if (endpoint == null) apps.packageForUid(uid) else engine.remotePackages(endpoint)[uid]
+                    if (endpoint == null) packages.lookup(uid) else engine.remotePackages(endpoint)[uid]
                 }
             },
             "message" to message.take(2_048), "truncated" to truncated,

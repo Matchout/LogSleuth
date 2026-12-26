@@ -3,6 +3,7 @@ package io.github.shiaho777.logsleuth.app.core.logcat
 import java.util.Calendar
 import java.util.GregorianCalendar
 import java.util.Locale
+import java.util.TimeZone
 
 /**
  * Turns a logcat uid column into an integer uid, and the other way around
@@ -65,8 +66,10 @@ object UidNames {
      * (`th-TH` would print 2569) and [String.format] would otherwise use the
      * locale's own digits, both of which logcat rejects.
      */
-    fun formatSince(millis: Long): String {
-        val cal = GregorianCalendar().apply { timeInMillis = millis }
+    fun formatSince(millis: Long): String = formatSince(millis, TimeZone.getDefault())
+
+    internal fun formatSince(millis: Long, zone: TimeZone): String {
+        val cal = GregorianCalendar(zone).apply { timeInMillis = millis }
         return String.format(
             Locale.US,
             "%04d-%02d-%02d %02d:%02d:%02d.%03d",

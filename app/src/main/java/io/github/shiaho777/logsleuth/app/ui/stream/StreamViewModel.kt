@@ -156,6 +156,7 @@ class StreamViewModel @Inject constructor(
     @Volatile
     private var enabledStack = FilterStack.PASS
 
+    private val ruleCache = StreamRuleCache()
     private val screenResumed = MutableStateFlow(false)
 
     fun setScreenResumed(value: Boolean) {
@@ -294,8 +295,12 @@ class StreamViewModel @Inject constructor(
      * that were current when it was scheduled.
      */
     private fun currentRules(): FilterRules {
-        val filter = _ui.value.filter
-        return FilterRules(filter, enabledStack, resolveUid(filter.packageName))
+        val state = _ui.value
+        val filter = state.filter
+        // Remote rows match package names directly. Recheck local UIDs to catch
+        // reinstalls even if package broadcasts were missed while backgrounded.
+        val uid = if (state.remoteEndpoint == null) resolveUid(filter.packageName) else null
+        return ruleCache.get(filter, enabledStack, uid, state.remoteEndpoint)
     }
 
     // ---------------- user actions ----------------
