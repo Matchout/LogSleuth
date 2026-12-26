@@ -48,6 +48,9 @@ import io.github.shiaho777.logsleuth.app.ui.theme.LevelPalette
 import io.github.shiaho777.logsleuth.app.ui.theme.LocalLevelColors
 import java.text.NumberFormat
 import kotlin.math.roundToInt
+import androidx.compose.runtime.snapshots.SnapshotStateList
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -384,12 +387,12 @@ private fun rememberLevelBuckets(entries: List<UiLogEntry>, buckets: Int, listSt
                 if (size != lastSize || head != lastHead) {
                     lastSize = size
                     lastHead = head
-                    // Read on the composition thread: `entries` is a SnapshotStateList
-                    // mutated by the list pipeline on the main thread, and a
-                    // background pass could resolve its size and an index against
-                    // different snapshots. One pass over a 20k buffer is
-                    // sub-millisecond and this runs at most every BUCKET_REFRESH_MS.
-                    levels = ScrollRailMath.bucketLevels(entries, buckets)
+                    // Take an immutable snapshot on main before scanning on a worker.
+                    val rows = (entries as? SnapshotStateList<UiLogEntry>)?.toList() ?: entries.toList()
+                    val updated = withContext(Dispatchers.Default) {
+                        ScrollRailMath.bucketLevels(rows, buckets)
+                    }
+                    if (!levels.contentEquals(updated)) levels = updated
                 }
             }
             delay(BUCKET_REFRESH_MS)

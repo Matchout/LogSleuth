@@ -87,7 +87,7 @@ internal class McpService : Service() {
             capture.enable()
             engine.acquireClient()
             acquired = true
-            status.set(McpState(endpoint = listener.endpoint))
+            listener.publish()
             coroutineScope {
                 launch {
                     engine.crashes.collect { capture.onCrash(it.packageName, it.remoteEndpoint, it.firstLine) }

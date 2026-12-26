@@ -624,6 +624,11 @@
     <string name="mcp_title">Local MCP</string>
     <string name="mcp_open">Manage local MCP</string>
     <string name="mcp_description">Start the service and paste its connection URL into a Streamable HTTP client on this phone. Anyone with the URL can read logs and change LogSleuth data. A new URL is issued each time you start.</string>
+    <string name="mcp_fixed">Fixed connection URL</string>
+    <string name="mcp_fixed_description">Reuse this URL across restarts. Anyone with it can read logs and change data. Switching modes or resetting invalidates the old URL immediately.</string>
+    <string name="mcp_reset">Reset connection URL</string>
+    <string name="mcp_changed">URL changed. Copy the new URL while MCP is running.</string>
+    <string name="mcp_address_error">Could not access the URL. Check device storage and retry.</string>
     <string name="mcp_start">Start local port</string>
     <string name="mcp_stop">Stop MCP</string>
     <string name="mcp_off">MCP is off</string>

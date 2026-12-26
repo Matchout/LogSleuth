@@ -1,0 +1,49 @@
+name: Signed LogSleuth
+on:
+  workflow_dispatch:
+  push:
+    branches: [feat/local-mcp, main]
+permissions:
+  contents: read
+jobs:
+  apk:
+    if: github.repository == 'Matchout/LogSleuth' && (github.ref == 'refs/heads/feat/local-mcp' || github.ref == 'refs/heads/main')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: ""
+      - uses: gradle/actions/setup-gradle@v4
+      - run: |
+          sdkmanager "platforms;android-36" "build-tools;35.0.0"
+          python3 scripts/check_string_parity.py
+          ./gradlew :app:testDebugUnitTest :app:assembleRelease -PpersonalUnsigned=true --no-daemon
+      - run: |
+          python3 -m venv "$RUNNER_TEMP/signing-env"
+          "$RUNNER_TEMP/signing-env/bin/pip" install cryptography==46.0.5
+      - name: Sign and verify
+        env:
+          SIGNING_KEY: ${{ secrets.SIGNING_KEY }}
+        run: |
+          set -euo pipefail
+          umask 077
+          tmp=$(mktemp -d)
+          trap 'rm -rf "$tmp"' EXIT
+          "$RUNNER_TEMP/signing-env/bin/python" -I scripts/personal_sign.py "$tmp"
+          unset SIGNING_KEY
+          signer="$ANDROID_HOME/build-tools/35.0.0/apksigner"
+          "$signer" sign --key "$tmp/key.pk8" --cert "$tmp/cert.der" --out LogSleuth-fixed.apk app/build/outputs/apk/release/app-release-unsigned.apk
+          "$signer" verify --verbose --print-certs LogSleuth-fixed.apk | tee "$tmp/report"
+          grep -Fiw "$(sha256sum "$tmp/cert.der" | cut -d' ' -f1)" "$tmp/report"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LogSleuth-fixed
+          path: LogSleuth-fixed.apk
+          if-no-files-found: error
