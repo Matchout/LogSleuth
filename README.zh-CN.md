@@ -3,12 +3,16 @@
   <p><strong>现代、强大、易用的 Android 日志查看器。</strong></p>
   <p>在手机上记录 Android 应用日志。选中应用，实时查看 Logcat，随时录制、回放和分享。</p>
   <p>
-    <a href="https://github.com/shiaho777/LogSleuth/releases/latest"><strong>下载 APK</strong></a> ·
+    <a href="https://github.com/Matchout/LogSleuth/releases/download/stable-0.6.0-e12e117/LogSleuth-0.6.0-e12e117.apk"><strong>下载 APK</strong></a> ·
     <a href="#快速上手">快速上手</a> ·
     <a href="https://shiaho777.github.io/LogSleuth/zh/guide/">使用指南</a> ·
     <a href="#集成-sdk">SDK</a>&nbsp;·&nbsp;<a href="#本地-mcp">MCP</a>&nbsp;·&nbsp;<a href="README.md">English</a>
   </p>
 </div>
+
+**Matchout 自用分支 · 稳定版 `e12e117`**　[下载固定签名 APK](https://github.com/Matchout/LogSleuth/releases/download/stable-0.6.0-e12e117/LogSleuth-0.6.0-e12e117.apk) · [版本、回退与维护](docs/FORK.md)
+
+已实测固定地址和独立悬浮按钮。与[上游](https://github.com/shiaho777/LogSleuth)同包名、不同签名，切换前请导出日志。
 
 <p align="center">
   <a href="docs/screenshots/viewer-340642d/zh-recording.jpg"><img src="docs/screenshots/viewer-340642d/preview/zh-recording.jpg" width="23%" alt="按 Trail 标签筛选并录制实时日志"></a>
@@ -49,7 +53,7 @@ Material 3 Expressive 界面支持浅色和深色模式。自选显示列，给�
 
 > 在最近一次录制中找出第一次出现 `timeout` 的位置，列出行号、时间和前后各五行日志。
 
-连接地址允许客户端读取日志、修改设置和删除会话。只交给可信客户端，服务重启后需重新复制。[直连与 Termux 配置](docs/zh/guide/local-mcp.md) · [0.5.0 迁移说明](docs/releases/v0.5.0.md#更新内容)
+连接地址允许客户端读取日志、修改设置和删除会话。只交给可信客户端，默认动态地址，每次启动后需重新复制。打开「固定连接地址」可跨重启复用。切换模式或重置后旧地址失效，请重新配置客户端。[直连与 Termux 配置](docs/zh/guide/local-mcp.md) · [0.5.0 迁移说明](docs/releases/v0.5.0.md#更新内容)
 
 ### 集成 SDK
 
@@ -59,7 +63,7 @@ Material 3 Expressive 界面支持浅色和深色模式。自选显示列，给�
 
 ## 快速上手
 
-从 [GitHub Releases](https://github.com/shiaho777/LogSleuth/releases/latest) 下载 `LogSleuth-*.APK`，安装到 Android 8.0 及以上设备。 [0.6.0 更新内容](docs/releases/v0.6.0.md#更新内容)
+从 [GitHub Releases](https://github.com/Matchout/LogSleuth/releases/latest) 下载 `LogSleuth-*.apk`，安装到 Android 8.0 及以上设备。 [0.6.0 更新内容](docs/releases/v0.6.0.md#更新内容)
 
 1. **连接日志来源。** 在欢迎页点 **采集设备日志**。未 Root 的设备推荐使用 [Shizuku](docs/zh/guide/log-access.md#shizuku)，启动后授权 LogSleuth。
 2. **选应用，开始录制。** 在 **日志** 页点 **全部应用**，选中目标应用。确认有日志后点 **录制**，符合筛选条件的缓冲日志也会一起保存。
@@ -93,7 +97,7 @@ Material 3 Expressive 界面支持浅色和深色模式。自选显示列，给�
 使用与 CI 一致的 **JDK 21**，并安装 **Android SDK Platform 36**。
 
 ```bash
-git clone https://github.com/shiaho777/LogSleuth.git
+git clone https://github.com/Matchout/LogSleuth.git
 cd LogSleuth
 python3 scripts/check_string_parity.py
 ./gradlew assembleDebug test lint
@@ -101,5 +105,5 @@ python3 scripts/check_string_parity.py
 
 查看器 APK 位于 `app/build/outputs/apk/debug/app-debug.apk`，SDK 示例 APK 位于 `sample/build/outputs/apk/debug/`。参与开发、测试或翻译前，请阅读[贡献指南](CONTRIBUTING.md)和[开发者指南](docs/developer/index.md)。
 
-[![构建与测试](https://github.com/shiaho777/LogSleuth/actions/workflows/ci.yml/badge.svg)](https://github.com/shiaho777/LogSleuth/actions/workflows/ci.yml)
+[![构建与测试](https://github.com/Matchout/LogSleuth/actions/workflows/ci.yml/badge.svg)](https://github.com/Matchout/LogSleuth/actions/workflows/ci.yml)
 [![Apache 2.0 许可证](https://img.shields.io/badge/license-Apache--2.0-006a60)](LICENSE)

@@ -124,40 +124,24 @@ Mental model:
 
 - Do not commit `local.properties`, IDE/cache junk, or new signing material.
   The existing `app/release.keystore` and `keystore.properties` support local
-  builds during migration. Do not delete or regenerate them. GitHub Releases
-  use the protected release environment documented in the release runbook.
+  builds during migration. Do not delete or regenerate them. Fork releases follow docs/FORK.md.
 - Do not create commits, push, open PRs, or file Issues unless the user asks to
   deliver / ship / push / open a PR (or equivalent).
 - Version pins at the time of writing: Gradle 8.11.1, AGP 8.9.3, Kotlin 2.2.21,
   compileSdk 36, targetSdk 36, minSdk 26. Do not bump dependency versions
   without checking the whole build still passes.
 
-### Releasing
+### Matchout baseline and publishing
 
-Tags are the only release trigger — `.github/workflows/release.yml` runs on
-`v*`, re-runs the string gate and unit tests, builds the sample against the
-staged SDK, and publishes the verified APK, SDK Maven archive, and Termux MCP bridge to GitHub
-Releases. The docs workflow deploys SDK versions to the public Maven repository.
-
-1. Bump `versionCode` and `versionName` in `app/build.gradle.kts` in a PR, and
-   add `docs/releases/vX.Y.Z.md` — the bilingual notes the Release page will
-   show. `python3 scripts/draft_release_notes.py` prints a skeleton with the
-   merged pull requests since the last tag; rewrite each bullet as what the
-   user gets. The conventions are in [docs/releases/README.md](docs/releases/README.md).
-2. Merge it.
-3. Tag the merge commit `vX.Y.Z` and push the tag. The workflow fails fast if
-   the tag does not equal `versionName`, or if the notes file is missing, so a
-   stale build cannot ship under a newer version and a release cannot ship an
-   unreviewed changelog.
-
-Release notes are written for the person reading them: **Added / Improved /
-Fixed**, one line each, saying what changed for them and pointing at the pull
-request it came from (`(#124)`, or `(#124, closes #121)`). The same text is
-repeated in Chinese after a `<!-- zh-CN -->` marker.
+- Keep stable e12e117 and rollback/99cca9d immutable. See [fork maintenance](docs/FORK.md).
+- Preserve user-controlled URL rotation, loopback binding, no-backup storage, overlay opt-in and independent recording. Do not expose URLs in diagnostics.
+- Keep stream visibility separate from manual pause. Test hidden eviction, filtering, search and ordered resume. Distinguish device evidence from CI checks.
+- CI runs on PRs or manual dispatch. Build signed artifacts on main only. Never use the upstream release pipeline for this fork. Check the certificate, asset digest and tag target before announcing release.
+- If Issues are disabled on this fork, track the change in the fork PR. Never open upstream tickets for fork changes.
 
 ### Delivery (Issue + PR + CI)
 
-Default target: [shiaho777/LogSleuth](https://github.com/shiaho777/LogSleuth).
+Default target: [Matchout/LogSleuth](https://github.com/Matchout/LogSleuth).
 **Every intentional change goes through the loop — no direct pushes to `main`
 for normal work.** Human-facing wording of the same loop lives in
 [CONTRIBUTING.md](CONTRIBUTING.md); keep both in sync when this changes.
@@ -171,8 +155,8 @@ that language into Issue/PR text.
 chat, in a commit message, or in an Issue/PR body — give the full URL and
 nothing else glued to it:
 
-- `https://github.com/shiaho777/LogSleuth/issues/N`
-- `https://github.com/shiaho777/LogSleuth/pull/N`
+- `https://github.com/Matchout/LogSleuth/issues/N`
+- `https://github.com/Matchout/LogSleuth/pull/N`
 
 Do not write `121（已关闭）`, `#121 closed`, or `author:121`. A number plus a
 status word is not a link, and pasted into the GitHub search box it becomes a
