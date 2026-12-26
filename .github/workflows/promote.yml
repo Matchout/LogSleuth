@@ -1,0 +1,43 @@
+name: Promote verified baseline
+on:
+  push:
+    branches: ['chore/promote-e12e117*']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  publish:
+    if: github.repository == 'Matchout/LogSleuth'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: Matchout/LogSleuth
+      TAG: stable-0.6.0-e12e117
+      TARGET: e12e11715a7df47829608ac952c7df81fb99d03d
+      APK: LogSleuth-0.6.0-e12e117.apk
+    steps:
+      - name: Verify original artifact and publish the exact signed APK
+        run: |
+          set -euo pipefail
+          gh api repos/$GH_REPO/actions/artifacts/17918361545/zip > original.zip
+          echo '91aae444d25e7e2e5b5c07d1e7865b9abc0095676a257c28f00a65589d5cbbb8  original.zip' | sha256sum -c
+          unzip -p original.zip LogSleuth-fixed.apk > "$APK"
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK" | tee report
+          grep -Fx 'Signer #1 certificate SHA-256 digest: cf25fde653b1f183bbb96eeed8896abfdfdb02157c586c3726a144ecbade1c20' report
+          sha256sum "$APK" | tee SHA256SUMS
+          cat > notes <<'EOF'
+          ## LogSleuth 0.6.0 · 自用稳定版
+          - 固定 MCP 地址可选，默认动态。切换模式或重置后旧地址失效。
+          - 独立悬浮窗支持拖动贴边，点击进入管理页。启动 MCP 后可用，无需录制。
+          - 展示最近请求及采集状态。日志页转场期间合并列表刷新。
+          - 已实机确认固定地址和悬浮按钮。后台连接与动画表现取决于设备环境。
+          
+          此包沿用 Matchout 固定签名，可覆盖 99cca9d。与上游同包名、不同签名，切换前请导出数据。
+          [构建记录](https://github.com/Matchout/LogSleuth/actions/runs/51963017530) · [回退源码](https://github.com/Matchout/LogSleuth/tree/rollback/99cca9d)
+          EOF
+          gh release create "$TAG" "$APK" SHA256SUMS --target "$TARGET" --latest --title "LogSleuth 0.6.0 · MCP 稳定版 (e12e117)" --notes-file notes
+          gh release view "$TAG" --json url,isDraft,isPrerelease,assets
+          test "$(gh api repos/$GH_REPO/commits/$TAG --jq .sha)" = "$TARGET"
+          gh release download "$TAG" -p "$APK" -D verify
+          cmp "$APK" "verify/$APK"
+          echo VERIFIED
