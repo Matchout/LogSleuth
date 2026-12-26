@@ -233,16 +233,19 @@ class StreamViewModel @Inject constructor(
                     }
                 }.collect { entry ->
                     if (entry.remoteEndpoint != endpoint || entry.seq <= snapshotSeq) return@collect
-                    stagedMutex.withLock { staged.add(entry) }
-                    stagedSignal.trySend(Unit)
+                    stagedMutex.withLock {
+                        staged.add(entry)
+                        if (staged.size == 1) stagedSignal.trySend(Unit)
+                    }
                 }
             }
         }
         viewModelScope.launch(Dispatchers.Default) {
             while (isActive) {
                 stagedSignal.receive()
+                // Extend only the display batch during bursts. Recording runs independently.
                 delay(16)
-                while (stagedSignal.tryReceive().isSuccess) Unit
+                if (stagedMutex.withLock { staged.size >= 8 }) delay(32)
                 drainStaged()
             }
         }

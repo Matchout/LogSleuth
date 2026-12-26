@@ -873,8 +873,17 @@ private fun StreamTailPin(
         }
     }
     if (followTail && !touching && !paused && !selecting && entries.isNotEmpty()) {
-        SideEffect {
-            listState.requestScrollToItem(entries.lastIndex)
+        // A full ring keeps its size while its tail changes. Re-pin only
+        // for a new tail or when returning to follow mode.
+        val tail = entries.last()
+        val index = entries.lastIndex
+        val pinned = androidx.compose.runtime.remember(listState) { longArrayOf(-1L, -1L) }
+        if (pinned[0] != tail.seq || pinned[1] != index.toLong()) {
+            SideEffect {
+                listState.requestScrollToItem(index)
+                pinned[0] = tail.seq
+                pinned[1] = index.toLong()
+            }
         }
     }
 }
