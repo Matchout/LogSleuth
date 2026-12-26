@@ -361,4 +361,54 @@ class LogListPipelineTest {
         assertEquals(listOf(2L), h.stamps())
         assertEquals(listOf(1L, 2L, 3L), h.pipeline.entriesForSave(null).map { it.seq })
     }
+
+    @Test
+    fun `reuse only equivalent rules within one source`() {
+        val cache = StreamRuleCache()
+        val f = LogFilter(packageName = "example", useRegex = true, query = "mess.*")
+        val first = cache.get(f, FilterStack.PASS, 1000, null)
+        assertTrue(first === cache.get(f.copy(), FilterStack.PASS, 1000, null))
+        assertTrue(first.accepts(line(1)))
+        val newUid = cache.get(f, FilterStack.PASS, 1001, null)
+        assertFalse(newUid.accepts(line(1)))
+        val invalid = cache.get(f.copy(query = "["), FilterStack.PASS, 1001, null)
+        assertTrue(invalid.regexInvalid)
+        assertFalse(invalid.accepts(line(2, uid = 1001)))
+        val remote = cache.get(f, FilterStack.PASS, null, "device")
+        assertTrue(remote !== cache.get(f, FilterStack.PASS, null, "another"))
+        val stack = FilterStack(emptyList(), emptyList())
+        val other = cache.get(f, stack, null, "another")
+        assertTrue(other !== cache.get(f, FilterStack.PASS, null, "another"))
+    }
+
+    @Test
+    fun `incremental paused count matches retained rows through trimming and rule changes`() = runTest {
+        val h = Harness(cap = 5)
+        val even = rules(LogFilter(query = "even"))
+        val odd = rules(LogFilter(query = "odd"))
+        fun row(n: Long) = line(n, message = if (n % 2 == 0L) "even" else "odd", uid = (n % 3).toInt())
+        h.pipeline.pause()
+        for (i in 1L..40L) {
+            h.pipeline.append(listOf(row(i))) { even }
+            assertEquals((maxOf(1L, i - 4)..i).count { it % 2 == 0L }, h.pausedIncoming)
+        }
+        h.pipeline.append((41L..60L).map { row(it) }) { odd }
+        assertEquals(2, h.pausedIncoming)
+        h.pipeline.setCap(3)
+        h.pipeline.append(listOf(row(61))) { odd }
+        assertEquals(2, h.pausedIncoming)
+        h.pipeline.removeUids(setOf(2)) { odd }
+        assertEquals(1, h.pausedIncoming)
+        h.pipeline.refilter { even }
+        assertEquals(1, h.pausedIncoming)
+        h.pipeline.markRunning()
+        h.pipeline.flushPending { even }
+        assertEquals(listOf(60L), h.stamps())
+        h.pipeline.pause()
+        h.pipeline.append(listOf(row(63))) { even }
+        assertEquals(0, h.pausedIncoming)
+        h.pipeline.clear()
+        h.pipeline.append(listOf(row(64))) { even }
+        assertEquals(1, h.pausedIncoming)
+    }
 }

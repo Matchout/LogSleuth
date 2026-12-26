@@ -1,7 +1,9 @@
 package io.github.shiaho777.logsleuth.app.core.logcat
 
+import java.util.TimeZone
+
 internal class LogHistory {
-    private data class Cursor(val sequence: Long, val stamp: String)
+    private data class Cursor(val sequence: Long, val time: Long, val zone: TimeZone)
 
     private val entries = ArrayDeque<LogcatEntry>()
     private val cursors = HashMap<String?, Cursor>()
@@ -13,12 +15,15 @@ internal class LogHistory {
         val stamped = entry.copy(seq = seq)
         entries.addLast(stamped)
         while (entries.size > capacity) entries.removeFirst()
-        cursors[origin] = Cursor(seq, UidNames.formatSince(entry.timestampMillis))
+        cursors[origin] = Cursor(seq, entry.timestampMillis, TimeZone.getDefault())
         return stamped
     }
 
-    @Synchronized
-    fun stamp(remoteEndpoint: String?): String? = cursors[remoteEndpoint]?.stamp
+    fun stamp(remoteEndpoint: String?): String? {
+        // Capture a consistent cursor, then format outside the history lock.
+        val cursor = synchronized(this) { cursors[remoteEndpoint] } ?: return null
+        return UidNames.formatSince(cursor.time, cursor.zone)
+    }
 
     @Synchronized
     fun snapshot(remoteEndpoint: String?): LogcatEngine.Snapshot =

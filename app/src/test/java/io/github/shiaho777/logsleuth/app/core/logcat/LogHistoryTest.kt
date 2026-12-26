@@ -39,4 +39,18 @@ class LogHistoryTest {
         assertEquals(1L, history.snapshot(null).maxSeq)
         assertEquals(3L, history.append(entry(4_000, remote), 2).seq)
     }
+
+    @Test
+    fun `deferred stamp retains the zone of the original entry`() {
+        val original = java.util.TimeZone.getDefault()
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("GMT+08:00"))
+            val history = LogHistory()
+            history.append(entry(1234L), 2)
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("GMT-05:00"))
+            assertEquals("1970-01-01 08:00:01.234", history.stamp(null))
+        } finally {
+            java.util.TimeZone.setDefault(original)
+        }
+    }
 }
