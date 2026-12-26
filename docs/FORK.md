@@ -1,5 +1,13 @@
 # Matchout 维护说明
 
+## 上游同步
+
+当前已适配 [v0.6.1](https://github.com/shiaho777/LogSleuth/releases/tag/v0.6.1)（`3c2e3e96b5d18d40de7aa8a4cf8134a159fa5733`），versionCode 19。默认采用青绿色。Android 12 及以上可在「设置 → 应用偏好 → 动态取色」恢复系统配色。录制和 MCP 悬浮窗都跟随主题。
+
+[升级前源码](https://github.com/Matchout/LogSleuth/tree/rollback/8990e69) · [0.6.0 性能版原构建](https://github.com/Matchout/LogSleuth/actions/runs/51966722055)。升级后旧包版本号更低，普通覆盖安装可能会被拒绝，请先导出重要会话。
+
+新正式版本从当前 main 新建独立分支，按上次适配的上游提交比较差异。保留定制与固定签名工作流，更新本节的上游版本及完整提交。每个版本只维护一个兼容 PR，CI 通过后仍须用户确认才能合入。不要移动已发布的稳定标签。
+
 ## 版本和安装
 
 | 用途 | 提交 | 产物 |

@@ -3,7 +3,9 @@ package io.github.shiaho777.logsleuth.app.mcp
 import android.annotation.SuppressLint
 import android.content.Context
 import android.content.Intent
-import android.graphics.Color
+import android.content.res.Configuration
+import androidx.compose.ui.graphics.toArgb
+import io.github.shiaho777.logsleuth.app.ui.theme.sleuthColors
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
@@ -44,6 +46,27 @@ internal class McpOverlay(private val service: McpService, private val preferenc
     private var pill: TextView? = null
     private var manager: WindowManager? = null
 
+    private var mode = "system"
+    private var dynamic = false
+
+    fun setTheme(theme: String, dynamicColor: Boolean) {
+        mode = theme
+        dynamic = dynamicColor
+        refreshColors()
+    }
+
+    fun refreshColors() {
+        val view = pill ?: return
+        val dark = when (mode) {
+            "dark" -> true
+            "light" -> false
+            else -> service.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        }
+        val palette = sleuthColors(view.context, dark, dynamic)
+        view.setTextColor(palette.onPrimary.toArgb())
+        (view.background as GradientDrawable).setColor(palette.primary.copy(alpha = 210f / 255f).toArgb())
+    }
+
     fun hide() {
         pill?.let { view -> runCatching { manager?.removeViewImmediate(view) } }
         pill = null
@@ -73,13 +96,11 @@ internal class McpOverlay(private val service: McpService, private val preferenc
             val density = context.resources.displayMetrics.density
             val view = TextView(context).apply {
                 setText(R.string.mcp_pill)
-                setTextColor(Color.rgb(162, 255, 205))
                 textSize = 13f
                 gravity = Gravity.CENTER
                 minHeight = (36 * density).roundToInt()
                 minWidth = (66 * density).roundToInt()
                 background = GradientDrawable().apply {
-                    setColor(Color.argb(210, 25, 40, 43))
                     cornerRadius = 24 * density
                 }
                 contentDescription = service.getString(R.string.mcp_open)
@@ -93,6 +114,7 @@ internal class McpOverlay(private val service: McpService, private val preferenc
             wm.addView(view, params)
             pill = view
             manager = wm
+            refreshColors()
             preference.shown(true)
         } catch (_: RuntimeException) {
             // OEM policy may still reject an overlay after permission was granted.
