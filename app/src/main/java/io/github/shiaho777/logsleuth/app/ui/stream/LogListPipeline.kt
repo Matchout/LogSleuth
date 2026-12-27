@@ -38,8 +38,8 @@ internal class FilterRules(
     /** True when either the quick filter or a saved rule has a bad regex. */
     val regexInvalid: Boolean = compiled.regexInvalid || stack.regexInvalid
 
-    fun matchesInputs(rule: LogFilter, saved: FilterStack, uid: Int?): Boolean =
-        filter == rule && stack === saved && resolvedUid == uid
+    fun matchesInputs(filter: LogFilter, stack: FilterStack, uid: Int?): Boolean =
+        this.filter == filter && this.stack === stack && resolvedUid == uid
 
     fun equivalent(other: FilterRules?): Boolean =
         other === this || other?.matchesInputs(filter, stack, resolvedUid) == true
@@ -82,9 +82,11 @@ internal class LogListPipeline(
         if (enabled && dirty) publishReplaceLocked()
     }
 
+
+
     private val all = ArrayList<UiLogEntry>()
     private var visible = ArrayList<UiLogEntry>()
-    private val pending = ArrayList<LogcatEntry>()
+    private val pending = ArrayDeque<LogcatEntry>()
 
     /** Monotonic across clears; the on-screen list uses it as its key. */
     private var seq = 0L
@@ -94,58 +96,59 @@ internal class LogListPipeline(
      * [pause], which runs on the caller's thread so the flag flips before the
      * flush that follows a resume is scheduled.
      */
+    private class PauseCount(var rows: Int = 0, var matches: Int = 0, var rules: FilterRules? = null)
+
     @Volatile
-    var paused: Boolean = false
-        private set
+    private var pauseCount: PauseCount? = null
+    val paused: Boolean get() = pauseCount != null
 
     @Volatile
     var cap: Int = 20_000
         private set
 
-    // Only touched under mutex. Manual pause/resume can race a pending flush.
-    private var countedWith: FilterRules? = null
-    private var matchedPending = 0
+    private var lastFilteredOut = false
 
-    private fun recountPending(filters: FilterRules) {
-        matchedPending = pending.count { filters.accepts(it) }
-        countedWith = filters
+    fun setCap(value: Int) {
+        cap = value.coerceAtLeast(1)
+    }
+
+    /** Starts the pause. The count resets; the banner starts from zero. */
+    @Synchronized
+    fun pause() {
+        pauseCount = PauseCount()
+        onPausedIncoming(0)
+    }
+
+    @Synchronized
+    fun markRunning() {
+        pauseCount = null
+        onPausedIncoming(0)
+    }
+
+    @Synchronized
+    private fun publishCount(count: PauseCount) {
+        if (pauseCount === count) onPausedIncoming(count.matches)
+    }
+
+    private fun recount(count: PauseCount, filters: FilterRules) {
+        count.rules = filters
+        count.matches = pending.subList(pending.size - count.rows, pending.size).count { filters.accepts(it) }
+        publishCount(count)
     }
 
     private fun clearPending() {
         pending.clear()
-        countedWith = null
-        matchedPending = 0
-    }
-
-    // The banner restarts on every pause, even if a previous backlog remains.
-    @Volatile
-    private var bannerCount = 0
-    private var lastFilteredOut = false
-
-    fun setCap(value: Int) {
-        cap = value
-    }
-
-    /** Starts the pause. The count resets; the banner starts from zero. */
-    fun pause() {
-        paused = true
-        bannerCount = 0
-        onPausedIncoming(0)
-    }
-
-    /** Ends the pause immediately; [flushPending] moves the backlog afterwards. */
-    fun markRunning() {
-        paused = false
-        bannerCount = 0
-        onPausedIncoming(0)
+        pauseCount?.let {
+            it.rows = 0
+            it.matches = 0
+            publishCount(it)
+        }
     }
 
     /** Rebuilds both lists from the engine snapshot (cold start / warm attach). */
     suspend fun snapshot(entries: List<LogcatEntry>, rules: () -> FilterRules) = mutex.withLock {
         val filters = rules()
         clearPending()
-        bannerCount = 0
-        onPausedIncoming(0)
         all.clear()
         visible.clear()
         for (e in entries) {
@@ -162,6 +165,7 @@ internal class LogListPipeline(
      * caller re-indexes search hits then).
      */
     suspend fun append(batch: List<LogcatEntry>, rules: () -> FilterRules): Boolean = mutex.withLock {
+        var matchedWhilePaused = 0
         // Evaluated under the lock: a refilter that ran between reading the
         // rules and locking would otherwise append this batch under the rule
         // it replaced.
@@ -169,29 +173,32 @@ internal class LogListPipeline(
         // Read under the lock: resume flips `paused` first and then flushes
         // `pending` under this lock, so a batch either lands before that flush
         // (and is flushed with it) or sees the stream running.
-        val pausedNow = paused
-        if (pausedNow && !filters.equivalent(countedWith)) recountPending(filters)
+        val count = pauseCount
+        // A filter can change before its queued refilter acquires this mutex.
+        if (count != null && !filters.equivalent(count.rules)) {
+            count.rules = filters
+            count.matches = pending.subList(pending.size - count.rows, pending.size).count { filters.accepts(it) }
+        }
         // Resumed, but the backlog flush has not run yet: everything in
         // `pending` is older than this batch, so publish it first rather than
         // letting the new lines overtake it.
-        val incoming = if (!pausedNow && pending.isNotEmpty()) {
+        val incoming = if (count == null && pending.isNotEmpty()) {
             ArrayList<LogcatEntry>(pending.size + batch.size).apply {
                 addAll(pending)
                 addAll(batch)
-            }.also { clearPending() }
+            }.also { pending.clear() }
         } else {
             batch
         }
-        var newMatches = 0
         val sizeBefore = visible.size
         val appended = ArrayList<UiLogEntry>()
         for (e in incoming) {
-            if (pausedNow) {
+            if (count != null) {
                 // Keep every line — the filter can change while paused and must
                 // still be able to reveal them — but only the ones the active
                 // filter admits are "new lines" to the user, so only those
                 // count toward the banner.
-                if (filters.accepts(e)) newMatches++
+                if (filters.accepts(e)) matchedWhilePaused++
                 pending.add(e)
                 continue
             }
@@ -202,20 +209,16 @@ internal class LogListPipeline(
                 appended.add(row)
             }
         }
-        // Paused entries are bounded too: without this, pausing during a log
-        // storm grows `pending` without limit.
-        if (pausedNow) {
-            matchedPending += newMatches
-            val overflow = pending.size - cap
-            if (overflow > 0) {
-                // Only subtract evicted matches, including any oversized incoming batch.
-                for (i in 0 until overflow) if (filters.accepts(pending[i])) matchedPending--
-                pending.subList(0, overflow).clear()
+        if (count != null) {
+            val overflow = (pending.size - cap).coerceAtLeast(0)
+            val uncounted = pending.size - batch.size - count.rows
+            repeat(overflow) { index ->
+                val removed = pending.removeFirst()
+                if (index >= uncounted && filters.accepts(removed)) matchedWhilePaused--
             }
-            if (paused) {
-                bannerCount = if (overflow > 0) matchedPending else bannerCount + newMatches
-                onPausedIncoming(bannerCount)
-            }
+            count.rows = (count.rows + batch.size).coerceAtMost(pending.size)
+            count.matches = (count.matches + matchedWhilePaused).coerceIn(0, count.rows)
+            publishCount(count)
             return@withLock false
         }
         val dropped = evictAndCountLocked()
@@ -245,32 +248,22 @@ internal class LogListPipeline(
             all.add(row)
             if (filters.accepts(e)) visible.add(row)
         }
-        clearPending()
+        pending.clear()
         evictOverflow(all, visible, cap)
         publishReplaceLocked()
         true
     }
 
-    suspend fun clear() = mutex.withLock {
-        all.clear()
-        visible.clear()
-        clearPending()
-        bannerCount = 0
-        onPausedIncoming(0)
-        publishReplaceLocked()
-    }
-
-    /** Removes every row (and pending line) belonging to [uids]. */
-    suspend fun removeUids(uids: Set<Int?>, rules: () -> FilterRules) = mutex.withLock {
-        all.removeAll { it.entry.uid in uids }
-        visible.removeAll { it.entry.uid in uids }
-        if (pending.removeAll { it.uid in uids }) countedWith = null
-        if (paused) {
-            val filters = rules()
-            recountPending(filters)
-            bannerCount = matchedPending
-            onPausedIncoming(bannerCount)
+    suspend fun clear(through: Long, uids: Set<Int?>?, rules: () -> FilterRules) = mutex.withLock {
+        fun remove(entry: LogcatEntry) = entry.seq <= through && (uids == null || entry.uid in uids)
+        all.removeAll { remove(it.entry) }
+        visible.removeAll { remove(it.entry) }
+        val count = pauseCount
+        if (count != null) {
+            count.rows = pending.subList(pending.size - count.rows, pending.size).count { !remove(it) }
         }
+        pending.removeAll { remove(it) }
+        if (count != null) recount(count, rules())
         publishReplaceLocked()
     }
 
@@ -283,27 +276,12 @@ internal class LogListPipeline(
         val filters = rules()
         visible = all.filterTo(ArrayList()) { filters.accepts(it.entry) }
         publishReplaceLocked()
-        if (paused) {
-            recountPending(filters)
-            bannerCount = matchedPending
-            onPausedIncoming(bannerCount)
-        }
+        pauseCount?.let { recount(it, filters) }
         onRegexInvalid(filters.regexInvalid)
     }
 
-    /** Current buffer (or only the [uids] subset; null = all) for a snapshot. */
-    suspend fun entriesForSave(uids: Set<Int?>?): List<LogcatEntry> = mutex.withLock {
-        // Include `pending` — paused lines are still part of the stream the
-        // user sees (they surface on resume) and belong in a "save everything"
-        // snapshot. Staged lines are a <120 ms window and are left out.
-        (all.filter { uids == null || it.entry.uid in uids }.map { it.entry } +
-            pending.filter { uids == null || it.uid in uids })
-            .sortedBy { it.seq }
-    }
-
-    /** Everything buffered plus the paused backlog, for per-app aggregation. */
-    suspend fun allEntries(): List<LogcatEntry> = mutex.withLock {
-        all.map { it.entry } + pending
+    suspend fun snapshotForScope(): LogScopeSnapshot = mutex.withLock {
+        LogScopeSnapshot(all.map { it.entry } + pending)
     }
 
     private fun evictAndCountLocked(): Int {
@@ -318,6 +296,14 @@ internal class LogListPipeline(
         if (!publishing) return
         emit(ListEdit.Replace(ArrayList(visible), lastFilteredOut))
     }
+}
+
+internal class LogScopeSnapshot(val entries: List<LogcatEntry>) {
+    val endpoint = entries.firstOrNull()?.remoteEndpoint
+    val through = entries.lastOrNull()?.seq ?: 0L
+
+    fun entriesForSave(uids: Set<Int?>?): List<LogcatEntry> =
+        if (uids == null) entries else entries.filter { it.uid in uids }
 }
 
 /**

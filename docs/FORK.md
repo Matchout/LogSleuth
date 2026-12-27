@@ -2,7 +2,11 @@
 
 ## 上游同步
 
-当前已适配 [v0.6.1](https://github.com/shiaho777/LogSleuth/releases/tag/v0.6.1)（`3c2e3e96b5d18d40de7aa8a4cf8134a159fa5733`），versionCode 19。默认采用青绿色。Android 12 及以上可在「设置 → 应用偏好 → 动态取色」恢复系统配色。录制和 MCP 悬浮窗都跟随主题。
+当前已适配 [v0.6.2](https://github.com/shiaho777/LogSleuth/releases/tag/v0.6.2)（`8695bd4b76f45d803808cfb606a06164bcbe8083`），versionCode 20。保留 P1、P4、按来源失效的规则缓存、转场暂停发布和高频批处理。暂停使用双端队列，重复暂停仅统计新一轮的匹配行。保存和清空按打开选择器时的范围执行。升级 Mochi 前须复核根构建脚本的测量保护及真机回弹测试。
+
+[0.6.1 升级前源码](https://github.com/Matchout/LogSleuth/tree/rollback/2dc038b) · [原签名构建](https://github.com/Matchout/LogSleuth/actions/runs/51971650595)。旧版版本号较低，请在升级前导出重要会话。
+
+上一同步版本 [v0.6.1](https://github.com/shiaho777/LogSleuth/releases/tag/v0.6.1)（`3c2e3e96b5d18d40de7aa8a4cf8134a159fa5733`），versionCode 19。默认采用青绿色。Android 12 及以上可在「设置 → 应用偏好 → 动态取色」恢复系统配色。录制和 MCP 悬浮窗都跟随主题。
 
 [升级前源码](https://github.com/Matchout/LogSleuth/tree/rollback/8990e69) · [0.6.0 性能版原构建](https://github.com/Matchout/LogSleuth/actions/runs/51966722055)。升级后旧包版本号更低，普通覆盖安装可能会被拒绝，请先导出重要会话。
 
