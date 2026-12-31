@@ -2,7 +2,13 @@
 
 ## 上游同步
 
-当前已适配 [v0.6.2](https://github.com/shiaho777/LogSleuth/releases/tag/v0.6.2)（`8695bd4b76f45d803808cfb606a06164bcbe8083`），versionCode 20。保留 P1、P4、按来源失效的规则缓存、转场暂停发布和高频批处理。暂停使用双端队列，重复暂停仅统计新一轮的匹配行。保存和清空按打开选择器时的范围执行。升级 Mochi 前须复核根构建脚本的测量保护及真机回弹测试。
+当前选择性适配 [v0.6.4](https://github.com/shiaho777/LogSleuth/releases/tag/v0.6.4)（`dc697c8f8d434e3214afe1f653dd04f318aa7aaf`），versionCode 22。已审查 v0.6.2 至 v0.6.4（含 v0.6.3）。同步三键导航栏在应用与系统深浅主题不一致及横屏时的对比度修复，保留 MCP 悬浮按钮的跳转与防重复导航。Termux 桥接仅更新版本号。
+
+后续从 v0.6.4 比较新增改动。Mochi 渲染仍以 v0.6.2 为准，保留原有测量保护，暂缓 v0.6.3 的 Surface 重绑定和 v0.6.4 的模糊、液态指示器及阴影改写。若后续更新涉及这些路径或依赖上述补丁，须从 v0.6.2 复核累积差异并重新评估。验收时检查横竖屏、深浅主题交叉组合、手势与三键导航切换，以及从 MCP 悬浮按钮返回应用。
+
+[升级前的 0.6.2 源码](https://github.com/Matchout/LogSleuth/tree/007b889a9ff8f25c2880fc745329cba3f92f7ebd) · [原签名构建](https://github.com/Matchout/LogSleuth/actions/runs/52182041031)。回退前请先导出重要会话。
+
+上一适配版本 [v0.6.2](https://github.com/shiaho777/LogSleuth/releases/tag/v0.6.2)（`8695bd4b76f45d803808cfb606a06164bcbe8083`），versionCode 20。保留 P1、P4、按来源失效的规则缓存、转场暂停发布和高频批处理。暂停使用双端队列，重复暂停仅统计新一轮的匹配行。保存和清空按打开选择器时的范围执行。升级 Mochi 前须复核根构建脚本的测量保护及真机回弹测试。
 
 [0.6.1 升级前源码](https://github.com/Matchout/LogSleuth/tree/rollback/2dc038b) · [原签名构建](https://github.com/Matchout/LogSleuth/actions/runs/51971650595)。旧版版本号较低，请在升级前导出重要会话。
 
