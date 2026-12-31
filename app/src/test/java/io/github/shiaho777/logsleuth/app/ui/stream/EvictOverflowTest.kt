@@ -14,8 +14,8 @@ class EvictOverflowTest {
 
     @Test
     fun `evicted prefix drops matching prefix of visible`() {
-        val all = (0L..9L).map(::entry).toMutableList()
-        val visible = (0L..9L step 2).map(::entry).toMutableList()
+        val all = (0L..9L).map(::entry).toCollection(ArrayDeque())
+        val visible = (0L..9L step 2).map(::entry).toCollection(ArrayDeque())
         evictOverflow(all, visible, cap = 5)
         assertEquals((5L..9L).toList(), all.map { it.seq })
         assertEquals(listOf(6L, 8L), visible.map { it.seq })
@@ -23,26 +23,17 @@ class EvictOverflowTest {
 
     @Test
     fun `no overflow leaves both lists untouched`() {
-        val all = (0L..3L).map(::entry).toMutableList()
-        val visible = all.toMutableList()
+        val all = (0L..3L).map(::entry).toCollection(ArrayDeque())
+        val visible = all.toCollection(ArrayDeque())
         evictOverflow(all, visible, cap = 5)
         assertEquals(4, all.size)
         assertEquals(4, visible.size)
     }
 
     @Test
-    fun `prefix drop keeps the surviving tail of a fresh append`() {
-        assertEquals(0 to 0, prefixDrop(sizeBefore = 100, appended = 5, dropped = 0))
-        assertEquals(3 to 0, prefixDrop(sizeBefore = 100, appended = 5, dropped = 3))
-        assertEquals(2 to 1, prefixDrop(sizeBefore = 2, appended = 3, dropped = 3))
-        assertEquals(2 to 3, prefixDrop(sizeBefore = 2, appended = 3, dropped = 5))
-        assertEquals(0 to 0, prefixDrop(sizeBefore = 0, appended = 0, dropped = 0))
-    }
-
-    @Test
     fun `overflow larger than visible evicts all of it`() {
-        val all = (0L..9L).map(::entry).toMutableList()
-        val visible = mutableListOf(entry(0), entry(3))
+        val all = (0L..9L).map(::entry).toCollection(ArrayDeque())
+        val visible = ArrayDeque(listOf(entry(0), entry(3)))
         evictOverflow(all, visible, cap = 5)
         assertEquals((5L..9L).toList(), all.map { it.seq })
         assertEquals(emptyList<Long>(), visible.map { it.seq })

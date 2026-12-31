@@ -155,4 +155,18 @@ class ScrollRailMathTest {
         assertEquals(8, buckets.size)
         assertTrue(buckets.any { it == LogLevel.E.priority })
     }
+
+    @Test
+    fun `worst level short circuits within a bucket without skipping later buckets`() {
+        var reads = 0
+        val rows = object : AbstractList<UiLogEntry>() {
+            override val size = 1000
+            override fun get(index: Int): UiLogEntry {
+                reads++
+                return entry(index.toLong(), if (index == 0) LogLevel.A else LogLevel.W)
+            }
+        }
+        assertEquals(listOf(7, 5), ScrollRailMath.bucketLevels(rows, 2).toList())
+        assertEquals(501, reads)
+    }
 }

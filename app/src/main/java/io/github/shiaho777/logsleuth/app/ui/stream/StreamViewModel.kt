@@ -2,6 +2,7 @@ package io.github.shiaho777.logsleuth.app.ui.stream
 
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.lifecycle.ViewModel
@@ -130,6 +131,7 @@ class StreamViewModel @Inject constructor(
     private val _pausedIncoming = MutableStateFlow(0)
     val pausedIncoming = _pausedIncoming.asStateFlow()
     private val ruleCache = StreamRuleCache()
+    private val streamUid = StreamUidCache(installedApps::resolveUid, SystemClock::elapsedRealtime)
 
     /** Owns the three lists; its edits are mirrored onto [entries] on the main thread. */
     private val pipeline = LogListPipeline(
@@ -148,6 +150,7 @@ class StreamViewModel @Inject constructor(
     /** Edits queued by [pipeline], applied in that order on the main thread. */
     private val edits = Channel<ListEdit>(Channel.UNLIMITED)
 
+    private var searchIndex = StreamSearchIndex()
     private var searchJob: Job? = null
     private var searchRefreshRequested = false
 
@@ -165,6 +168,7 @@ class StreamViewModel @Inject constructor(
     private val screenResumed = MutableStateFlow(false)
 
     fun setScreenResumed(value: Boolean) {
+        if (value) streamUid.invalidate()
         screenResumed.value = value
     }
 
@@ -234,6 +238,7 @@ class StreamViewModel @Inject constructor(
         }
         viewModelScope.launch(Dispatchers.Default) {
             engine.access.map { it.remoteEndpoint }.distinctUntilChanged().collectLatest { endpoint ->
+                streamUid.invalidate()
                 val apps = installedApps.loadForCapture(endpoint?.let(engine::remotePackages))
                 var snapshotSeq = 0L
                 engine.entries.onSubscription {
@@ -268,9 +273,9 @@ class StreamViewModel @Inject constructor(
     private suspend fun drainStaged() {
         stagedMutex.withLock {
             if (staged.isEmpty()) return
-            val batch = ArrayList(staged)
+            // The staged mutex stays held until append has consumed every row.
+            pipeline.append(staged, ::currentRules)
             staged.clear()
-            pipeline.append(batch, ::currentRules)
         }
     }
 
@@ -278,6 +283,8 @@ class StreamViewModel @Inject constructor(
     private fun applyEdit(edit: ListEdit) {
         when (edit) {
             is ListEdit.Replace -> {
+                // A refilter may reintroduce older IDs even when the tail is unchanged.
+                searchIndex = StreamSearchIndex()
                 entries.clear()
                 if (edit.items.isNotEmpty()) entries.addAll(edit.items)
             }
@@ -301,9 +308,9 @@ class StreamViewModel @Inject constructor(
     private fun currentRules(): FilterRules {
         val state = _ui.value
         val filter = state.filter
-        // Remote rows match package names directly. Recheck local UIDs to catch
-        // reinstalls even if package broadcasts were missed while backgrounded.
-        val uid = if (state.remoteEndpoint == null) resolveUid(filter.packageName) else null
+        val uid = if (state.remoteEndpoint == null) {
+            streamUid.lookup(filter.packageName, installedApps.revision)
+        } else null
         return ruleCache.get(filter, enabledStack, uid, state.remoteEndpoint)
     }
 
@@ -518,6 +525,7 @@ class StreamViewModel @Inject constructor(
     }
 
     fun setSearching(searching: Boolean) {
+        searchIndex = StreamSearchIndex()
         searchJob?.cancel()
         searchRefreshRequested = false
         _ui.update { it.copy(searching = searching, searchQuery = "", searchHits = emptyList(), searchHitIndex = -1, searchPending = false) }
@@ -542,6 +550,7 @@ class StreamViewModel @Inject constructor(
 
     private fun requestSearch(reset: Boolean = false, delayMs: Long = HITS_REFRESH_MS) {
         if (reset) {
+            searchIndex = StreamSearchIndex()
             searchJob?.cancel()
             searchRefreshRequested = false
         }
@@ -560,18 +569,25 @@ class StreamViewModel @Inject constructor(
             do {
                 searchRefreshRequested = false
                 val rows = entries.toList()
-                val hits = withContext(Dispatchers.Default) {
-                    rows.mapNotNull { row ->
+                val previous = searchIndex
+                val updated = withContext(Dispatchers.Default) {
+                    previous.update(rows) { row ->
                         ensureActive()
-                        row.seq.takeIf { row.entry.matchesLogSearch(state.searchQuery, !state.searchCaseSensitive) }
+                        row.entry.matchesLogSearch(state.searchQuery, !state.searchCaseSensitive)
                     }
                 }
-                _ui.update {
-                    it.copy(
-                        searchHits = hits,
-                        searchHitIndex = retainedSearchHitIndex(hits, it.searchHits.getOrNull(it.searchHitIndex)),
-                        searchPending = false,
-                    )
+                // A replacement during the scan requests a new pass. Discard
+                // this generation instead of overwriting the reset index.
+                if (searchIndex === previous) {
+                    searchIndex = updated
+                    val hits = updated.hits
+                    _ui.update {
+                        it.copy(
+                            searchHits = hits,
+                            searchHitIndex = retainedSearchHitIndex(hits, it.searchHits.getOrNull(it.searchHitIndex)),
+                            searchPending = false,
+                        )
+                    }
                 }
                 if (searchRefreshRequested) delay(HITS_REFRESH_MS)
             } while (searchRefreshRequested)

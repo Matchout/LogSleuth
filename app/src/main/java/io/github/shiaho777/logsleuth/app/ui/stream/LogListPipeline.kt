@@ -75,17 +75,26 @@ internal class LogListPipeline(
     private var publishing = true
     private var dirty = false
 
-    // UI visibility is independent of the user's pause and its pending queue.
-    // Serialize the catch-up snapshot with appends so it cannot overtake a delta.
+    // While hidden, only a suffix of the last published list can survive
+    // ordinary appends. Keep two counts, never a second backlog of rows.
+    private var publishedSize = 0
+    private var survivors = 0
+
     suspend fun setPublishing(enabled: Boolean) = mutex.withLock {
+        if (publishing == enabled) return@withLock
         publishing = enabled
-        if (enabled && dirty) publishReplaceLocked()
+        if (!enabled) {
+            publishedSize = visible.size
+            survivors = publishedSize
+        } else if (dirty) {
+            dirty = false
+            if (survivors == 0) publishReplaceLocked()
+            else publishSuffix(publishedSize, survivors)
+        }
     }
 
-
-
-    private val all = ArrayList<UiLogEntry>()
-    private var visible = ArrayList<UiLogEntry>()
+    private val all = ArrayDeque<UiLogEntry>()
+    private var visible = ArrayDeque<UiLogEntry>()
     private val pending = ArrayDeque<LogcatEntry>()
 
     /** Monotonic across clears; the on-screen list uses it as its key. */
@@ -151,11 +160,7 @@ internal class LogListPipeline(
         clearPending()
         all.clear()
         visible.clear()
-        for (e in entries) {
-            val row = UiLogEntry(seq++, e)
-            all.add(row)
-            if (filters.accepts(e)) visible.add(row)
-        }
+        for (e in entries) addRow(e, filters)
         evictOverflow(all, visible, cap)
         publishReplaceLocked()
     }
@@ -182,17 +187,9 @@ internal class LogListPipeline(
         // Resumed, but the backlog flush has not run yet: everything in
         // `pending` is older than this batch, so publish it first rather than
         // letting the new lines overtake it.
-        val incoming = if (count == null && pending.isNotEmpty()) {
-            ArrayList<LogcatEntry>(pending.size + batch.size).apply {
-                addAll(pending)
-                addAll(batch)
-            }.also { pending.clear() }
-        } else {
-            batch
-        }
         val sizeBefore = visible.size
-        val appended = ArrayList<UiLogEntry>()
-        for (e in incoming) {
+        if (count == null && pending.isNotEmpty()) drainPending(filters)
+        for (e in batch) {
             if (count != null) {
                 // Keep every line — the filter can change while paused and must
                 // still be able to reveal them — but only the ones the active
@@ -202,12 +199,7 @@ internal class LogListPipeline(
                 pending.add(e)
                 continue
             }
-            val row = UiLogEntry(seq++, e)
-            all.add(row)
-            if (filters.accepts(e)) {
-                visible.add(row)
-                appended.add(row)
-            }
+            addRow(e, filters)
         }
         if (count != null) {
             val overflow = (pending.size - cap).coerceAtLeast(0)
@@ -221,19 +213,34 @@ internal class LogListPipeline(
             publishCount(count)
             return@withLock false
         }
-        val dropped = evictAndCountLocked()
-        val (dropOld, dropNew) = prefixDrop(sizeBefore, appended.size, dropped)
-        if (dropNew > 0) appended.subList(0, dropNew).clear()
+        val kept = (sizeBefore - evictAndCountLocked()).coerceAtLeast(0)
         val filtered = all.isNotEmpty() && visible.isEmpty()
-        val changed = dropOld > 0 || appended.isNotEmpty()
-        if (!changed && filtered == lastFilteredOut) return@withLock false
+        if (kept == sizeBefore && kept == visible.size && filtered == lastFilteredOut) return@withLock false
         lastFilteredOut = filtered
         if (!publishing) {
+            survivors = (survivors - (sizeBefore - kept)).coerceAtLeast(0)
             dirty = true
             return@withLock false
         }
-        emit(ListEdit.Append(dropOld, ArrayList(appended), filtered))
+        publishSuffix(sizeBefore, kept)
         true
+    }
+
+    private fun addRow(entry: LogcatEntry, filters: FilterRules) {
+        val row = UiLogEntry(seq++, entry)
+        all.addLast(row)
+        if (filters.accepts(entry)) visible.addLast(row)
+    }
+
+    private fun drainPending(filters: FilterRules) {
+        for (entry in pending) addRow(entry, filters)
+        pending.clear()
+    }
+
+    private fun publishSuffix(previousSize: Int, kept: Int) {
+        // The main thread owns the copy. A live deque view would race the next batch.
+        val tail = List(visible.size - kept) { visible[kept + it] }
+        emit(ListEdit.Append(previousSize - kept, tail, lastFilteredOut))
     }
 
     /**
@@ -243,12 +250,7 @@ internal class LogListPipeline(
     suspend fun flushPending(rules: () -> FilterRules): Boolean = mutex.withLock {
         if (paused || pending.isEmpty()) return@withLock false
         val filters = rules()
-        for (e in pending) {
-            val row = UiLogEntry(seq++, e)
-            all.add(row)
-            if (filters.accepts(e)) visible.add(row)
-        }
-        pending.clear()
+        drainPending(filters)
         evictOverflow(all, visible, cap)
         publishReplaceLocked()
         true
@@ -274,7 +276,7 @@ internal class LogListPipeline(
      */
     suspend fun refilter(rules: () -> FilterRules) = mutex.withLock {
         val filters = rules()
-        visible = all.filterTo(ArrayList()) { filters.accepts(it.entry) }
+        visible = all.filterTo(ArrayDeque()) { filters.accepts(it.entry) }
         publishReplaceLocked()
         pauseCount?.let { recount(it, filters) }
         onRegexInvalid(filters.regexInvalid)
@@ -293,7 +295,11 @@ internal class LogListPipeline(
     private fun publishReplaceLocked() {
         lastFilteredOut = all.isNotEmpty() && visible.isEmpty()
         dirty = !publishing
-        if (!publishing) return
+        if (!publishing) {
+            // Source, filter, clear or backlog replacement can change the middle.
+            survivors = 0
+            return
+        }
         emit(ListEdit.Replace(ArrayList(visible), lastFilteredOut))
     }
 }
@@ -307,33 +313,18 @@ internal class LogScopeSnapshot(val entries: List<LogcatEntry>) {
 }
 
 /**
- * Split a prefix eviction across the rows that were already on screen and the
- * ones just appended. [dropped] is how many visible rows the trim removed,
- * counted from the front.
- */
-internal fun prefixDrop(sizeBefore: Int, appended: Int, dropped: Int): Pair<Int, Int> {
-    val dropOld = minOf(dropped.coerceAtLeast(0), sizeBefore.coerceAtLeast(0))
-    val dropNew = (dropped - dropOld).coerceAtLeast(0).coerceAtMost(appended.coerceAtLeast(0))
-    return dropOld to dropNew
-}
-
-/**
  * Drops the oldest `all.size - cap` entries. `visible` is a seq-ordered
  * subsequence of `all`, so evicted entries form a prefix of it — O(overflow)
  * instead of a per-entry indexOfFirst scan.
  */
 internal fun evictOverflow(
-    all: MutableList<UiLogEntry>,
-    visible: MutableList<UiLogEntry>,
+    all: ArrayDeque<UiLogEntry>,
+    visible: ArrayDeque<UiLogEntry>,
     cap: Int,
 ) {
     val overflow = all.size - cap
     if (overflow <= 0) return
     val lastEvictedSeq = all[overflow - 1].seq
-    // subList().clear() is a single arraycopy — removeAt(0) in a loop is
-    // O(n·overflow) and stalls the drain under sustained streams.
-    all.subList(0, overflow).clear()
-    var drop = 0
-    while (drop < visible.size && visible[drop].seq <= lastEvictedSeq) drop++
-    if (drop > 0) visible.subList(0, drop).clear()
+    repeat(overflow) { all.removeFirst() }
+    while (visible.isNotEmpty() && visible.first().seq <= lastEvictedSeq) visible.removeFirst()
 }

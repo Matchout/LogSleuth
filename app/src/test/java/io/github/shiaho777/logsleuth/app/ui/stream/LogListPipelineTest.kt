@@ -24,9 +24,11 @@ class LogListPipelineTest {
         var filteredOut = false
         var regexInvalid: Boolean? = null
         var edits = 0
+        var lastEdit: ListEdit? = null
 
         val pipeline = LogListPipeline(
             emit = { edit ->
+                lastEdit = edit
                 edits++
                 when (edit) {
                     is ListEdit.Replace -> {
@@ -516,5 +518,83 @@ class LogListPipelineTest {
         assertEquals(before + 1, h.edits)
         assertEquals(listOf(3L), h.stamps())
         assertEquals(listOf(1L, 2L), scope.entriesForSave(null).map { it.seq })
+    }
+
+    @Test
+    fun `multiple hidden batches publish only the surviving tail delta`() = runTest {
+        val h = Harness(cap = 6)
+        val p = h.pipeline
+        p.snapshot((1L..6L).map { line(it) }) { rules() }
+        p.setPublishing(false)
+        p.append(listOf(line(7))) { rules() }
+        p.setPublishing(false)
+        p.append(listOf(line(8), line(9))) { rules() }
+        assertEquals(1, h.edits)
+        p.setPublishing(true)
+        val edit = h.lastEdit as ListEdit.Append
+        assertEquals(3, edit.dropPrefix)
+        assertEquals(listOf(7L, 8L, 9L), edit.items.map { it.entry.seq })
+        assertEquals((4L..9L).toList(), h.stamps())
+        p.append((10L..22L).map { line(it) }) { rules() }
+        assertEquals((17L..22L).toList(), h.stamps())
+        assertEquals(6, (h.lastEdit as ListEdit.Append).dropPrefix)
+        assertEquals(listOf(7L, 8L, 9L), edit.items.map { it.entry.seq })
+    }
+
+    @Test
+    fun `hidden replacement invalidates the old prefix even with the same size`() = runTest {
+        val h = Harness()
+        val p = h.pipeline
+        p.snapshot(listOf(line(1), line(2))) { rules() }
+        p.setPublishing(false)
+        p.snapshot(listOf(line(30), line(31))) { rules() }
+        p.append(listOf(line(32))) { rules() }
+        p.setPublishing(true)
+        assertTrue(h.lastEdit is ListEdit.Replace)
+        assertEquals(listOf(30L, 31L, 32L), h.stamps())
+    }
+
+    @Test
+    fun `wrapped deques and hidden edits agree with a full reference model`() = runTest {
+        val h = Harness()
+        val p = h.pipeline
+        val random = kotlin.random.Random(152)
+        var next = 0L
+        var retained = emptyList<LogcatEntry>()
+        val f = rules(LogFilter(query = "keep"))
+        repeat(150) {
+            p.setPublishing(false)
+            repeat(random.nextInt(1, 8)) {
+                val cap = random.nextInt(1, 70)
+                p.setCap(cap)
+                val batch = List(random.nextInt(1, 50)) {
+                    line(++next, message = if (random.nextBoolean()) "keep" else "omit")
+                }
+                retained = (retained + batch).takeLast(cap)
+                p.append(batch) { f }
+            }
+            p.setPublishing(true)
+            assertEquals(retained.filter { it.message == "keep" }.map { it.seq }, h.stamps())
+            assertEquals(retained, p.snapshotForScope().entries)
+            assertEquals(h.shown.isEmpty(), h.filteredOut)
+        }
+    }
+
+    @Test
+    fun `stream uid cache is short lived and invalidated on package or screen changes`() {
+        var calls = 0
+        var now = 0L
+        val cache = StreamUidCache({ if (it == "missing") null else ++calls }, { now })
+        assertEquals(1, cache.lookup("a", 0))
+        now = 499
+        assertEquals(1, cache.lookup("a", 0))
+        now = 500
+        assertEquals(2, cache.lookup("a", 0))
+        assertEquals(3, cache.lookup("a", 1))
+        assertEquals(4, cache.lookup("b", 1))
+        cache.invalidate()
+        assertEquals(5, cache.lookup("b", 1))
+        assertEquals(null, cache.lookup("missing", 1))
+        assertEquals(6, cache.lookup("b", 1))
     }
 }
