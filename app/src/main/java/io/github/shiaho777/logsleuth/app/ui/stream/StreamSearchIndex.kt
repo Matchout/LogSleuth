@@ -18,15 +18,16 @@ internal class StreamSearchIndex(
         for (i in next until rows.size) {
             val row = rows[i]
             if (!matches(row)) continue
-            if (changed == null) changed = retained(start)
+            if (changed == null) changed = retained(start, minOf(rows.size - i, 1024))
             changed.add(row.seq)
         }
         val result = changed ?: if (start == 0) hits else retained(start)
         return StreamSearchIndex(rows.last().seq, result)
     }
 
-    private fun retained(start: Int): ArrayList<Long> {
-        val result = ArrayList<Long>(hits.size - start)
+    private fun retained(start: Int, extra: Int = 0): ArrayList<Long> {
+        // Reserve room for new hits so the first append does not copy every surviving ID twice.
+        val result = ArrayList<Long>(hits.size - start + extra)
         for (i in start until hits.size) result.add(hits[i])
         return result
     }

@@ -117,12 +117,13 @@ class InstalledApps @Inject constructor(
         val pkgs = runCatching {
             context.packageManager.getPackagesForUid(uid)?.toList()
         }.getOrNull().orEmpty()
-        if (pkgs.isEmpty()) return null
-        val launchable = cached?.takeIf { it.revision == revision }?.names
-        return if (launchable != null) {
-            pkgs.firstOrNull { it in launchable } ?: pkgs.first()
-        } else {
-            pkgs.first()
-        }
+        // PackageManager supplies current membership. Keep using the last
+        // completed launcher ranking while the next catalog is loading.
+        return preferredPackage(pkgs, cached?.names)
     }
+}
+
+internal fun preferredPackage(current: List<String>, launchable: Set<String>?): String? {
+    if (current.size <= 1 || launchable == null) return current.firstOrNull()
+    return current.firstOrNull { it in launchable } ?: current.first()
 }
