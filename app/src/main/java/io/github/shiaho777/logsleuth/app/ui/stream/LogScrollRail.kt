@@ -23,6 +23,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -54,7 +55,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.conflate
 import kotlinx.coroutines.launch
 import ui.feice.mochi.basic.MochiSurface
 import ui.feice.mochi.basic.Text
@@ -121,10 +122,9 @@ internal fun LogScrollRail(
     // so the rail doesn't recompose its canvas and pill on every batch. Gestures
     // read the live size directly.
     var total by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
-        while (isActive) {
-            val size = entries.size
-            if (size != total) total = size
+    LaunchedEffect(entries) {
+        snapshotFlow { entries.size }.conflate().collect { size ->
+            total = size
             delay(BUCKET_REFRESH_MS)
         }
     }
@@ -366,6 +366,10 @@ private fun PositionPill(
     }
 }
 
+// Reference equality avoids a structural list comparison on the UI thread.
+// A new snapshot also covers same-size filter changes and buffer rotation.
+private class RailSnapshot(val rows: List<UiLogEntry>, val count: Int)
+
 /**
  * Severity per bucket, throttled. Rebuilds when the buffer grows or its head
  * moves (ring-buffer eviction keeps the size constant while the contents
@@ -377,16 +381,18 @@ private fun rememberLevelBuckets(entries: SnapshotStateList<UiLogEntry>, buckets
     val requestedBuckets by rememberUpdatedState(buckets)
     LaunchedEffect(entries, listState) {
         var previous: List<UiLogEntry>? = null
-        while (isActive) {
+        snapshotFlow {
             val count = requestedBuckets
-            if (count > 0 && !listState.isScrollInProgress) {
-                val rows = entries.toList()
-                if (rows !== previous || levels.size != count) {
-                    val next = withContext(Dispatchers.Default) { ScrollRailMath.bucketLevels(rows, count) }
-                    if (!levels.contentEquals(next)) levels = next
-                    previous = rows
-                }
-            }
+            if (count <= 0 || listState.isScrollInProgress) null
+            else RailSnapshot(entries.toList(), count)
+        }.conflate().collect { request ->
+            if (request == null || listState.isScrollInProgress) return@collect
+            val rows = request.rows
+            val count = request.count
+            if (rows === previous && levels.size == count) return@collect
+            val next = withContext(Dispatchers.Default) { ScrollRailMath.bucketLevels(rows, count) }
+            if (!levels.contentEquals(next)) levels = next
+            previous = rows
             delay(BUCKET_REFRESH_MS)
         }
     }
@@ -470,6 +476,7 @@ internal object ScrollRailMath {
             for (i in start until end) {
                 val priority = entries[i].entry.level.priority
                 if (priority > worst) worst = priority
+                if (worst == LogLevel.F.priority) break
             }
             out[b] = worst
         }

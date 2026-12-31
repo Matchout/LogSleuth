@@ -255,6 +255,11 @@ class LogcatEngine @Inject constructor(
     fun snapshot(remoteEndpoint: String? = access.value.remoteEndpoint): Snapshot =
         history.snapshot(remoteEndpoint)
 
+    internal fun recent(remoteEndpoint: String?, limit: Int): Snapshot = history.recent(remoteEndpoint, limit)
+
+    internal fun contextWindow(remoteEndpoint: String?, anchor: Long, before: Int, after: Int): LogWindow? =
+        history.context(remoteEndpoint, anchor, before, after)
+
     fun watermark(remoteEndpoint: String?): Long = history.watermark(remoteEndpoint)
 
     fun retained(remoteEndpoint: String?, after: Long, through: Long): List<LogcatEntry> =

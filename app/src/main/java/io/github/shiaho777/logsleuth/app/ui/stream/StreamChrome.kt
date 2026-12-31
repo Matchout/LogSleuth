@@ -59,6 +59,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -110,7 +111,7 @@ import java.text.NumberFormat
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.isActive
+import kotlinx.coroutines.flow.conflate
 import ui.feice.mochi.basic.MochiButtonDefaults
 import ui.feice.mochi.basic.MochiButtonGroup
 import ui.feice.mochi.basic.MochiButtonStyle
@@ -570,10 +571,9 @@ internal fun StreamListFooter(total: Int) {
 @Composable
 internal fun StreamFooterHost(entries: List<UiLogEntry>) {
     var shown by remember { mutableIntStateOf(0) }
-    LaunchedEffect(Unit) {
-        while (isActive) {
-            val total = entries.size
-            if (total != shown) shown = total
+    LaunchedEffect(entries) {
+        snapshotFlow { entries.size }.conflate().collect { total ->
+            shown = total
             delay(250)
         }
     }

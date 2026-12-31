@@ -57,8 +57,12 @@ internal class McpLogs @Inject constructor(
         if (sessionId == null) {
             val endpoint = engine.access.value.remoteEndpoint
             val source = sourceId(endpoint)
-            val snap = engine.snapshot(endpoint)
             val cursor = args.string("cursor")?.let { parseCursor(it, source) }
+            // A filtered page may need the oldest row. Keep cursor validation
+            // against a complete snapshot even after selective clears.
+            val snap = if (cursor == null && filter == LogFilter() && limit in 1..200) {
+                engine.recent(endpoint, limit + 1)
+            } else engine.snapshot(endpoint)
             if (cursor != null && (snap.entries.isEmpty() ||
                     cursor !in snap.entries.first().seq..snap.maxSeq)) {
                 refuse("CURSOR_EXPIRED", "The requested logs are no longer retained. Run a new search.")
@@ -98,13 +102,10 @@ internal class McpLogs @Inject constructor(
         if (sid == null) {
             val endpoint = engine.access.value.remoteEndpoint
             checkSource(args.string("sourceId"), endpoint)
-            val entries = engine.snapshot(endpoint).entries
-            val index = entries.binarySearchBy(anchor) { it.seq }
-            if (index < 0) refuse("LOG_NOT_RETAINED", "This live log entry is no longer retained.")
-            val first = (index - before).coerceAtLeast(0)
-            val end = (index + after + 1).coerceAtMost(entries.size)
-            val rows = entries.subList(first, end).map { row(packages, it.seq, it, it.raw, raw, endpoint) }
-            return contextPage(sourceId(endpoint), rows, index - first, anchor)
+            val window = engine.contextWindow(endpoint, anchor, before, after)
+                ?: refuse("LOG_NOT_RETAINED", "This live log entry is no longer retained.")
+            val rows = window.entries.map { row(packages, it.seq, it, it.raw, raw, endpoint) }
+            return contextPage(sourceId(endpoint), rows, window.anchorIndex, anchor)
         }
 
         if (anchor > Int.MAX_VALUE - 100L) refuse("LOG_NOT_FOUND", "This line number is outside the session.")
@@ -127,13 +128,18 @@ internal class McpLogs @Inject constructor(
     }
 
     private fun contextPage(source: String, rows: List<JSONObject>, index: Int, anchor: Long): JSONObject {
-        fun size(row: JSONObject) = row.toString().toByteArray(Charsets.UTF_8).size + 1
-        var bytes = size(rows[index])
+        val lengths = IntArray(rows.size)
+        fun size(i: Int): Int {
+            if (i !in rows.indices) return Int.MAX_VALUE
+            if (lengths[i] == 0) lengths[i] = rows[i].toString().toByteArray(Charsets.UTF_8).size + 1
+            return lengths[i]
+        }
+        var bytes = size(index)
         var first = index
         var end = index + 1
         while (first > 0 || end < rows.size) {
-            val left = rows.getOrNull(first - 1)?.let(::size) ?: Int.MAX_VALUE
-            val right = rows.getOrNull(end)?.let(::size) ?: Int.MAX_VALUE
+            val left = size(first - 1)
+            val right = size(end)
             val canAddLeft = left <= 58_000 - bytes
             val canAddRight = right <= 58_000 - bytes
             if (!canAddLeft && !canAddRight) break
@@ -217,8 +223,12 @@ internal class McpLogs @Inject constructor(
         var last = 0L
         var more = false
         for ((id, item) in rows) {
+            if (items.length() == limit) {
+                more = true
+                break
+            }
             val size = item.toString().toByteArray(Charsets.UTF_8).size + 1
-            if (items.length() == limit || bytes + size > 58_000) {
+            if (bytes + size > 58_000) {
                 more = true
                 break
             }

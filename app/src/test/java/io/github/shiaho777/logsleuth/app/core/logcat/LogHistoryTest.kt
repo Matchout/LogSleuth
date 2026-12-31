@@ -69,4 +69,47 @@ class LogHistoryTest {
             java.util.TimeZone.setDefault(original)
         }
     }
+
+    @Test
+    fun `bounded reads match full snapshots across sources, gaps and eviction`() {
+        val history = LogHistory()
+        for (n in 1L..100L) {
+            val endpoint = if (n % 3 == 0L) "other" else null
+            history.append(entry(n, endpoint).copy(uid = (n % 5).toInt()), 70)
+        }
+        history.clear(null, setOf(2, 4), through = 50)
+        for (source in listOf(null, "other", "absent")) {
+            val full = history.snapshot(source)
+            for (limit in listOf(1, 4, 51, 201)) {
+                val page = history.recent(source, limit)
+                assertEquals(full.entries.takeLast(limit), page.entries)
+                assertEquals(full.maxSeq, page.maxSeq)
+            }
+            for (id in 1L..(full.maxSeq + 1)) {
+                val anchor = full.entries.indexOfFirst { it.seq == id }
+                for ((before, after) in listOf(0 to 0, 0 to 4, 3 to 0, 5 to 7, 99 to 99)) {
+                    val actual = history.context(source, id, before, after)
+                    if (anchor == -1) {
+                        assertNull(actual)
+                        continue
+                    }
+                    val start = (anchor - before).coerceAtLeast(0)
+                    val end = (anchor + after + 1).coerceAtMost(full.entries.size)
+                    assertEquals(full.entries.subList(start, end), checkNotNull(actual).entries)
+                    assertEquals(anchor - start, actual.anchorIndex)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun `bounded results stay detached after clearing history`() {
+        val history = LogHistory()
+        repeat(10) { history.append(entry(it.toLong()), 10) }
+        val page = history.recent(null, 3)
+        val window = checkNotNull(history.context(null, 6, 2, 1))
+        history.clear(null)
+        assertEquals(listOf(8L, 9L, 10L), page.entries.map { it.seq })
+        assertEquals(listOf(4L, 5L, 6L, 7L), window.entries.map { it.seq })
+    }
 }

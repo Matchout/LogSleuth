@@ -150,6 +150,7 @@ class StreamViewModel @Inject constructor(
     /** Edits queued by [pipeline], applied in that order on the main thread. */
     private val edits = Channel<ListEdit>(Channel.UNLIMITED)
 
+    private var searchIndex = StreamSearchIndex()
     private var searchJob: Job? = null
     private var searchRefreshRequested = false
 
@@ -282,6 +283,8 @@ class StreamViewModel @Inject constructor(
     private fun applyEdit(edit: ListEdit) {
         when (edit) {
             is ListEdit.Replace -> {
+                // A refilter may reintroduce older IDs even when the tail is unchanged.
+                searchIndex = StreamSearchIndex()
                 entries.clear()
                 if (edit.items.isNotEmpty()) entries.addAll(edit.items)
             }
@@ -522,6 +525,7 @@ class StreamViewModel @Inject constructor(
     }
 
     fun setSearching(searching: Boolean) {
+        searchIndex = StreamSearchIndex()
         searchJob?.cancel()
         searchRefreshRequested = false
         _ui.update { it.copy(searching = searching, searchQuery = "", searchHits = emptyList(), searchHitIndex = -1, searchPending = false) }
@@ -546,6 +550,7 @@ class StreamViewModel @Inject constructor(
 
     private fun requestSearch(reset: Boolean = false, delayMs: Long = HITS_REFRESH_MS) {
         if (reset) {
+            searchIndex = StreamSearchIndex()
             searchJob?.cancel()
             searchRefreshRequested = false
         }
@@ -564,18 +569,25 @@ class StreamViewModel @Inject constructor(
             do {
                 searchRefreshRequested = false
                 val rows = entries.toList()
-                val hits = withContext(Dispatchers.Default) {
-                    rows.mapNotNull { row ->
+                val previous = searchIndex
+                val updated = withContext(Dispatchers.Default) {
+                    previous.update(rows) { row ->
                         ensureActive()
-                        row.seq.takeIf { row.entry.matchesLogSearch(state.searchQuery, !state.searchCaseSensitive) }
+                        row.entry.matchesLogSearch(state.searchQuery, !state.searchCaseSensitive)
                     }
                 }
-                _ui.update {
-                    it.copy(
-                        searchHits = hits,
-                        searchHitIndex = retainedSearchHitIndex(hits, it.searchHits.getOrNull(it.searchHitIndex)),
-                        searchPending = false,
-                    )
+                // A replacement during the scan requests a new pass. Discard
+                // this generation instead of overwriting the reset index.
+                if (searchIndex === previous) {
+                    searchIndex = updated
+                    val hits = updated.hits
+                    _ui.update {
+                        it.copy(
+                            searchHits = hits,
+                            searchHitIndex = retainedSearchHitIndex(hits, it.searchHits.getOrNull(it.searchHitIndex)),
+                            searchPending = false,
+                        )
+                    }
                 }
                 if (searchRefreshRequested) delay(HITS_REFRESH_MS)
             } while (searchRefreshRequested)
