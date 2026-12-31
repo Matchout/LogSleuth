@@ -3,7 +3,8 @@ package io.github.shiaho777.logsleuth.app.core.logcat
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import java.util.concurrent.ConcurrentHashMap
+import java.util.Collections
+import java.util.TimeZone
 
 /** Custom date/time pattern strings with a preset fallback when invalid. */
 object DateTimePatterns {
@@ -20,22 +21,24 @@ object DateTimePatterns {
      */
     private const val CACHE_LIMIT = 8_192
 
+    private data class Stamp(val millis: Long, val pattern: String, val fallback: String, val zone: String)
+
+    // Only map operations take the lock. Parsing and formatting stay thread-local.
+    private val cache = Collections.synchronizedMap(BoundedCache<Stamp, String>(CACHE_LIMIT))
     private val formatters = object : ThreadLocal<MutableMap<String, SimpleDateFormat?>>() {
-        override fun initialValue(): MutableMap<String, SimpleDateFormat?> = HashMap()
+        override fun initialValue(): MutableMap<String, SimpleDateFormat?> = BoundedCache(16)
     }
 
-    private val cache = ConcurrentHashMap<String, String>()
-
     fun format(millis: Long, pattern: String, fallback: String): String {
-        val key = "$millis|${pattern.ifBlank { fallback }}|$fallback"
-        cache[key]?.let { return it }
         val chosen = pattern.ifBlank { fallback }
+        val zone = TimeZone.getDefault()
+        val key = Stamp(millis, chosen, fallback, zone.id)
+        cache[key]?.let { return it }
         val formatter = cachedFormatter(chosen) ?: cachedFormatter(fallback)
             ?: return millis.toString()
+        formatter.timeZone = zone
         val out = formatter.format(Date(millis))
-        // Patterns are user-editable; stop caching once the key space runs
-        // away instead of evicting hot entries for cold custom patterns.
-        if (cache.size < CACHE_LIMIT) cache[key] = out
+        cache[key] = out
         return out
     }
 
@@ -58,4 +61,8 @@ object DateTimePatterns {
             null
         }
     }
+}
+
+internal class BoundedCache<K, V>(private val capacity: Int) : LinkedHashMap<K, V>(16, 0.75f, true) {
+    override fun removeEldestEntry(eldest: MutableMap.MutableEntry<K, V>?): Boolean = size > capacity
 }

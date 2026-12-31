@@ -2,6 +2,7 @@ package io.github.shiaho777.logsleuth.app.ui.stream
 
 import android.content.Context
 import android.content.Intent
+import android.os.SystemClock
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.snapshots.SnapshotStateList
 import androidx.lifecycle.ViewModel
@@ -130,6 +131,7 @@ class StreamViewModel @Inject constructor(
     private val _pausedIncoming = MutableStateFlow(0)
     val pausedIncoming = _pausedIncoming.asStateFlow()
     private val ruleCache = StreamRuleCache()
+    private val streamUid = StreamUidCache(installedApps::resolveUid, SystemClock::elapsedRealtime)
 
     /** Owns the three lists; its edits are mirrored onto [entries] on the main thread. */
     private val pipeline = LogListPipeline(
@@ -165,6 +167,7 @@ class StreamViewModel @Inject constructor(
     private val screenResumed = MutableStateFlow(false)
 
     fun setScreenResumed(value: Boolean) {
+        if (value) streamUid.invalidate()
         screenResumed.value = value
     }
 
@@ -234,6 +237,7 @@ class StreamViewModel @Inject constructor(
         }
         viewModelScope.launch(Dispatchers.Default) {
             engine.access.map { it.remoteEndpoint }.distinctUntilChanged().collectLatest { endpoint ->
+                streamUid.invalidate()
                 val apps = installedApps.loadForCapture(endpoint?.let(engine::remotePackages))
                 var snapshotSeq = 0L
                 engine.entries.onSubscription {
@@ -268,9 +272,9 @@ class StreamViewModel @Inject constructor(
     private suspend fun drainStaged() {
         stagedMutex.withLock {
             if (staged.isEmpty()) return
-            val batch = ArrayList(staged)
+            // The staged mutex stays held until append has consumed every row.
+            pipeline.append(staged, ::currentRules)
             staged.clear()
-            pipeline.append(batch, ::currentRules)
         }
     }
 
@@ -301,9 +305,9 @@ class StreamViewModel @Inject constructor(
     private fun currentRules(): FilterRules {
         val state = _ui.value
         val filter = state.filter
-        // Remote rows match package names directly. Recheck local UIDs to catch
-        // reinstalls even if package broadcasts were missed while backgrounded.
-        val uid = if (state.remoteEndpoint == null) resolveUid(filter.packageName) else null
+        val uid = if (state.remoteEndpoint == null) {
+            streamUid.lookup(filter.packageName, installedApps.revision)
+        } else null
         return ruleCache.get(filter, enabledStack, uid, state.remoteEndpoint)
     }
 

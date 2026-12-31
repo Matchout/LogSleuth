@@ -1,14 +1,19 @@
 package io.github.shiaho777.logsleuth.app.core.apps
 
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
+import androidx.core.content.ContextCompat
 import androidx.core.content.pm.PackageInfoCompat
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 
 /** A launchable app on the device, for pickers and per-app filters. */
@@ -26,12 +31,39 @@ data class AppIdentity(
 class InstalledApps @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
-    @Volatile
-    private var cached: List<AppChoice>? = null
+    private class Catalog(val revision: Long, val apps: List<AppChoice>) {
+        val names = apps.mapTo(HashSet()) { it.packageName }
+    }
 
-    suspend fun load(refresh: Boolean = false): List<AppChoice> {
-        if (!refresh) cached?.let { return it }
-        return withContext(Dispatchers.IO) {
+    @Volatile
+    internal var revision = 0L
+        private set
+
+    private val loading = Mutex()
+
+    @Volatile
+    private var cached: Catalog? = null
+
+    init {
+        // This singleton and its receiver share the application's lifetime.
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_PACKAGE_ADDED)
+            addAction(Intent.ACTION_PACKAGE_REMOVED)
+            addAction(Intent.ACTION_PACKAGE_REPLACED)
+            addAction(Intent.ACTION_PACKAGE_CHANGED)
+            addDataScheme("package")
+        }
+        ContextCompat.registerReceiver(context, object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                revision++
+            }
+        }, filter, ContextCompat.RECEIVER_NOT_EXPORTED)
+    }
+
+    suspend fun load(refresh: Boolean = false): List<AppChoice> = loading.withLock {
+        val revisionAtStart = revision
+        if (!refresh) cached?.takeIf { it.revision == revisionAtStart }?.let { return@withLock it.apps }
+        withContext(Dispatchers.IO) {
             val pm = context.packageManager
             val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
             val apps = runCatching {
@@ -44,7 +76,7 @@ class InstalledApps @Inject constructor(
                     )
                 }.distinctBy { it.packageName }.sortedBy { it.label.lowercase() }
             }.getOrDefault(emptyList())
-            cached = apps
+            cached = Catalog(revisionAtStart, apps)
             apps
         }
     }
@@ -86,7 +118,7 @@ class InstalledApps @Inject constructor(
             context.packageManager.getPackagesForUid(uid)?.toList()
         }.getOrNull().orEmpty()
         if (pkgs.isEmpty()) return null
-        val launchable = cached?.mapTo(HashSet()) { it.packageName }
+        val launchable = cached?.takeIf { it.revision == revision }?.names
         return if (launchable != null) {
             pkgs.firstOrNull { it in launchable } ?: pkgs.first()
         } else {

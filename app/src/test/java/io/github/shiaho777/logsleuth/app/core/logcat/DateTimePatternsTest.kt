@@ -110,4 +110,28 @@ class DateTimePatternsTest {
             pool.shutdownNow()
         }
     }
+
+    @Test
+    fun `a full cache admits new stamps and keeps recently used keys`() {
+        val cache = BoundedCache<Int, String>(2)
+        cache[1] = "first"
+        cache[2] = "second"
+        assertEquals("first", cache[1])
+        cache[3] = "third"
+        assertEquals(listOf(1, 3), cache.keys.toList())
+    }
+
+    @Test
+    fun `a changed default time zone also changes a cached result`() {
+        val old = java.util.TimeZone.getDefault()
+        try {
+            val pattern = "yyyy-MM-dd HH:mm"
+            for (zone in listOf("GMT+08:00", "GMT-05:00", "GMT+08:00")) {
+                java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone(zone))
+                assertEquals(reference(pattern), DateTimePatterns.format(millis, pattern, pattern))
+            }
+        } finally {
+            java.util.TimeZone.setDefault(old)
+        }
+    }
 }

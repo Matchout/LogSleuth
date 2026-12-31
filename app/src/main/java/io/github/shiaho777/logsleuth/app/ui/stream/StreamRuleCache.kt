@@ -17,3 +17,36 @@ internal class StreamRuleCache {
         }
     }
 }
+
+/** Only the live quick filter uses this short-lived lookup. Recording and MCP
+ * keep their own resolution rules. Lookups are serialized by the pipeline. */
+internal class StreamUidCache(
+    private val resolve: (String) -> Int?,
+    private val clock: () -> Long,
+) {
+    private class Hit(val name: String, val revision: Long, val uid: Int, val time: Long)
+
+    private var hit: Hit? = null
+    private val generation = java.util.concurrent.atomic.AtomicLong()
+    private var cachedGeneration = -1L
+
+    fun invalidate() {
+        generation.incrementAndGet()
+    }
+
+    fun lookup(name: String?, revision: Long): Int? {
+        if (name == null) return null
+        val version = generation.get()
+        val now = clock()
+        val last = hit
+        if (last != null && cachedGeneration == version && last.name == name &&
+            last.revision == revision && now - last.time < 500L
+        ) {
+            return last.uid
+        }
+        val uid = resolve(name)
+        cachedGeneration = version
+        hit = uid?.let { Hit(name, revision, it, now) }
+        return uid
+    }
+}
