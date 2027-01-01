@@ -2,6 +2,8 @@ package io.github.shiaho777.logsleuth.app.core.logcat
 
 import java.util.Calendar
 import java.util.GregorianCalendar
+import java.util.TimeZone
+import java.util.regex.Pattern
 
 /** Result of parsing a single raw logcat line. */
 sealed interface ParsedLine {
@@ -26,7 +28,7 @@ sealed interface ParsedLine {
 object LogcatParser {
 
     private val THREADTIME =
-        Regex("""^(\d{2}-\d{2})\s+(\d{2}):(\d{2}):(\d{2})\.(\d{3})\s+(.*)$""")
+        Pattern.compile("""^(\d{2}-\d{2})\s+(\d{2}):(\d{2}):(\d{2})\.(\d{3})\s+(.*)$""")
 
     /**
      * Optional uid token, then pid, tid, level, tag, message.
@@ -34,37 +36,56 @@ object LogcatParser {
      * `4567 4589 D Tag: msg` fails the three-field shape and retries as two.
      */
     private val FIELDS =
-        Regex("""^(?:(\S+)\s+)?(\d+)\s+(\d+)\s+([VDIWEFA])\s+(.*?)\s*:\s(.*)$""")
+        Pattern.compile("""(?:(\S+)\s+)?(\d+)\s+(\d+)\s+([VDIWEFA])\s+(.*?)\s*:\s(.*)$""")
+
+    // One calendar per reader thread. Never cache a Matcher or the previous raw line.
+    private val calendars = object : ThreadLocal<GregorianCalendar>() {
+        override fun initialValue() = GregorianCalendar()
+    }
+
+    // The patterns already require nonempty decimal groups. Keep the original
+    // conversion for non-ASCII digits and long (possibly zero-padded) IDs.
+    private fun String.decimal(start: Int, end: Int): Int? {
+        if (end - start > 9) return substring(start, end).toIntOrNull()
+        var value = 0
+        for (i in start until end) {
+            val digit = this[i] - '0'
+            if (digit !in 0..9) return substring(start, end).toIntOrNull()
+            value = value * 10 + digit
+        }
+        return value
+    }
 
     fun parse(line: String, nowMillis: Long = System.currentTimeMillis()): ParsedLine {
         // Readers that split on '\n' alone leave a stray '\r' on CRLF files.
         val clean = line.removeSuffix("\r")
-        val head = THREADTIME.matchEntire(clean) ?: return ParsedLine.Continuation(clean)
-        val fields = FIELDS.matchEntire(head.groupValues[6]) ?: return ParsedLine.Continuation(clean)
+        val head = THREADTIME.matcher(clean)
+        if (!head.matches()) return ParsedLine.Continuation(clean)
+        // Match exactly the old suffix, without copying the entire payload.
+        val fields = FIELDS.matcher(clean).region(head.start(6), head.end(6))
+        if (!fields.matches()) return ParsedLine.Continuation(clean)
 
-        val uidToken = fields.groupValues[1].takeIf { it.isNotEmpty() }
-        val uid = uidToken?.let { UidNames.resolve(it) }
-        // A uid-looking token that resolves to nothing is still a real column
-        // (OEM name we don't know). Dropping the line would hide the log;
-        // keeping it with a null uid just loses per-app grouping.
-        val pid = fields.groupValues[2].toIntOrNull() ?: return ParsedLine.Continuation(clean)
-        val tid = fields.groupValues[3].toIntOrNull() ?: return ParsedLine.Continuation(clean)
-        val levelLetter = fields.groupValues[4]
-        val tag = fields.groupValues[5].trim()
-        val message = fields.groupValues[6]
+        // Unknown OEM uid names still start entries, with no per-app grouping.
+        val uid = fields.group(1)?.let { UidNames.resolve(it) }
+        val pid = clean.decimal(fields.start(2), fields.end(2)) ?: return ParsedLine.Continuation(clean)
+        val tid = clean.decimal(fields.start(3), fields.end(3)) ?: return ParsedLine.Continuation(clean)
+        val levelLetter = clean[fields.start(4)]
+        val tag = fields.group(5)!!.trim()
+        val message = fields.group(6)!!
 
-        val monthDay = head.groupValues[1]
-        val month = monthDay.substring(0, 2).toIntOrNull() ?: return ParsedLine.Continuation(clean)
-        val day = monthDay.substring(3, 5).toIntOrNull() ?: return ParsedLine.Continuation(clean)
-        val hour = head.groupValues[2].toIntOrNull() ?: return ParsedLine.Continuation(clean)
-        val minute = head.groupValues[3].toIntOrNull() ?: return ParsedLine.Continuation(clean)
-        val second = head.groupValues[4].toIntOrNull() ?: return ParsedLine.Continuation(clean)
-        val milli = head.groupValues[5].toIntOrNull() ?: return ParsedLine.Continuation(clean)
+        val month = clean.decimal(0, 2) ?: return ParsedLine.Continuation(clean)
+        val day = clean.decimal(3, 5) ?: return ParsedLine.Continuation(clean)
+        val hour = clean.decimal(head.start(2), head.end(2)) ?: return ParsedLine.Continuation(clean)
+        val minute = clean.decimal(head.start(3), head.end(3)) ?: return ParsedLine.Continuation(clean)
+        val second = clean.decimal(head.start(4), head.end(4)) ?: return ParsedLine.Continuation(clean)
+        val milli = clean.decimal(head.start(5), head.end(5)) ?: return ParsedLine.Continuation(clean)
 
         // Gregorian on purpose: Calendar.getInstance() follows the locale's
         // calendar system, so th-TH (Buddhist) would place every log line
         // 543 years in the future.
-        val cal = GregorianCalendar().apply {
+        val cal = calendars.get()!!.apply {
+            // Re-read the device zone and seed the year from this call's clock.
+            timeZone = TimeZone.getDefault()
             timeInMillis = nowMillis
             set(Calendar.MONTH, month - 1)
             set(Calendar.DAY_OF_MONTH, day)
@@ -83,7 +104,7 @@ object LogcatParser {
             pid = pid,
             tid = tid,
             uid = uid,
-            level = LogLevel.from(levelLetter.first()),
+            level = LogLevel.from(levelLetter),
             tag = tag,
             message = message,
             raw = clean,
