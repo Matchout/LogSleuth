@@ -100,8 +100,7 @@ class RecordingManager @Inject constructor(
         )
 
         fun writeLine(text: String) {
-            writer.appendLine(text)
-            bytes += text.toByteArray(Charsets.UTF_8).size + 1
+            bytes += writer.appendRecordingLine(text)
         }
 
         fun writeEntry(entry: LogcatEntry): Boolean {
@@ -185,7 +184,7 @@ class RecordingManager @Inject constructor(
                                 remoteEndpoint = endpoint,
                             ),
                         )
-                        Triple(id, writer, header.toByteArray(Charsets.UTF_8).size.toLong())
+                        Triple(id, writer, header.utf8Size())
                     } catch (failure: Throwable) {
                         runCatching { writer.close() }
                         throw failure
