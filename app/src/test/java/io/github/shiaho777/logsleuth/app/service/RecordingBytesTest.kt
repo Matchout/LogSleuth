@@ -43,7 +43,7 @@ class RecordingBytesTest {
             val expected = StringBuilder(header)
             val out = ByteArrayOutputStream()
             var bytes = header.utf8Size()
-            out.bufferedWriter(Charsets.UTF_8, 5).use { writer ->
+            BufferedWriter(out.writer(Charsets.UTF_8), 5).use { writer ->
                 writer.write(header)
                 for (line in lines) {
                     if (expected.toString().toByteArray().size < limit) expected.appendLine(line)
